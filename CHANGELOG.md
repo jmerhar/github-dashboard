@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The owl rises from the bottom of its disc, with a bigger head and larger eyes, so it reads at
+  small sizes.
+
 ## 0.1.3 — 2026-12-07
 
 ### Changed
