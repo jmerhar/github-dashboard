@@ -19,6 +19,11 @@ describe("Api", () => {
     await api.passkeyLoginOptions();
     await api.passkeyLogIn({ id: "c" });
     await api.repos();
+    await api.pulls();
+    await api.findings();
+    await api.snooze(2, 7);
+    await api.acknowledge(2);
+    await api.restore(2);
     await api.features();
     await api.updateFeature("page.repos", { enabled: false, params: {} });
     await api.status();
@@ -40,6 +45,11 @@ describe("Api", () => {
       "POST /auth/passkey-login/options",
       "POST /auth/passkey-login",
       "GET /repos",
+      "GET /pulls",
+      "GET /findings",
+      "POST /findings/2/snooze",
+      "POST /findings/2/acknowledge",
+      "POST /findings/2/restore",
       "GET /features",
       "PUT /features/page.repos",
       "GET /status",

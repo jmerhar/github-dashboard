@@ -8,6 +8,7 @@ import pytest
 from fakes import FakeGitHub, reply, repo_node, repos_page
 from jigkit.db import session_scope
 
+from github_dashboard import features
 from github_dashboard.api.app import create_app
 from github_dashboard.collect import Collector
 from github_dashboard.models import Setting, SyncState
@@ -48,7 +49,9 @@ async def test_an_error_without_a_message_is_named_by_its_type(app, monkeypatch)
 
 async def test_a_job_no_enabled_feature_needs_is_skipped(app, github: FakeGitHub) -> None:
     async with session_scope(app.state.services.sessionmaker) as db:
-        db.add(Setting(key="page.repos", value={"enabled": False}))
+        for feature in features.FEATURES:
+            if "repos" in feature.jobs:
+                db.add(Setting(key=feature.key, value={"enabled": False}))
 
     assert await app.state.services.collector.run("repos")
     assert github.requests == []
@@ -60,7 +63,7 @@ async def test_without_a_token_only_the_snapshot_runs(settings, sender) -> None:
     application = create_app(settings, sender)
     async with application.router.lifespan_context(application):
         collector = application.state.services.collector
-        assert list(collector.jobs) == ["snapshot"]
+        assert list(collector.jobs) == ["findings", "digest", "snapshot"]
         assert collector.github is None
 
 

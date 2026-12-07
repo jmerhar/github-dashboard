@@ -2,7 +2,7 @@
 
 import type { Authenticator } from "@jmerhar/jigkit/passkeys";
 import { vi } from "vitest";
-import { Api, type Feature, type Me, type Repo, type Status } from "./lib/api";
+import { Api, type Feature, type FindingItem, type Me, type Pull, type Repo, type Status } from "./lib/api";
 
 /** An answer: a body for 200, or a status with a body (a code for a refusal), or a function. */
 export type Answer = unknown | { status: number; body?: unknown } | ((body: unknown) => unknown);
@@ -73,6 +73,54 @@ export function repo(name: string, changes: Partial<Repo> = {}): Repo {
     release_at: "2026-11-01T08:00:00Z",
     pulls: { dependabot: 0, mine: 0, others: 0 },
     alerts_pause_at: "2027-12-01T12:00:00Z",
+    ...changes,
+  };
+}
+
+/** Every page switched on, as on a new installation. */
+export const ALL_PAGES: Feature[] = ["page.attention", "page.repos", "page.pulls"].map((key) => ({
+  key,
+  kind: "page",
+  enabled: true,
+  default: true,
+  params: {},
+  defaults: {},
+}));
+
+/** A finding as the API lists it: an open warning for a repository, first seen this morning. */
+export function finding(id: number, changes: Partial<FindingItem> = {}): FindingItem {
+  return {
+    id,
+    rule: "rule.ci_failing",
+    repo: "app",
+    severity: "warn",
+    title: `Finding ${id}`,
+    detail: "",
+    url: null,
+    first_seen_at: "2026-12-07T09:00:00Z",
+    last_seen_at: "2026-12-07T11:55:00Z",
+    resolved_at: null,
+    snoozed_until: null,
+    acknowledged_at: null,
+    ...changes,
+  };
+}
+
+/** An open pull request as the API lists it: Dependabot's, green, opened a day ago. */
+export function pull(number: number, changes: Partial<Pull> = {}): Pull {
+  return {
+    repo: "app",
+    number,
+    title: `Bump something ${number}`,
+    url: `https://github.test/octo/app/pull/${number}`,
+    author: "dependabot",
+    draft: false,
+    labels: [],
+    check_state: "SUCCESS",
+    created_at: "2026-12-06T12:00:00Z",
+    updated_at: "2026-12-06T12:00:00Z",
+    group: "dependabot",
+    verdict: "merge",
     ...changes,
   };
 }

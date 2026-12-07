@@ -42,7 +42,38 @@ async def test_every_page_of_repositories_is_stored(app, github: FakeGitHub) -> 
     assert alpha.open_issues == 2
     assert await pulls(app) == [("beta", 4)]
     sent = [json.loads(request.content)["variables"] for request in github.requests]
-    assert [(v["owner"], v["after"]) for v in sent] == [("octo", None), ("octo", "c1")]
+    pages = [(v["owner"], v["after"]) for v in sent if "owner" in v]
+    assert pages == [("octo", None), ("octo", "c1")]
+
+
+async def test_the_last_closed_dependabot_pull_request_is_kept(app, github: FakeGitHub) -> None:
+    github.closed_dependabot = [
+        ("alpha", "2026-11-01T10:00:00Z"),
+        ("alpha", "2026-11-05T10:00:00Z"),
+        ("alpha", "2026-11-03T10:00:00Z"),
+        ("elsewhere", "2026-11-04T10:00:00Z"),
+    ]
+    github.queue_graphql(repos_page([repo_node("alpha"), repo_node("beta")]))
+
+    await app.state.services.collector.run("repos")
+
+    stored = await repos(app)
+    assert stored["alpha"].dependabot_closed_at.isoformat() == "2026-11-05T10:00:00+00:00"
+    assert stored["beta"].dependabot_closed_at is None
+    query = [r for r in github.requests if b"search(" in r.content][0]
+    assert "author:app/dependabot user:octo" in json.loads(query.content)["variables"]["q"]
+
+
+async def test_closed_pull_requests_of_other_owners_and_blanks_are_skipped(app, github) -> None:
+    from github_dashboard.collect import repos as job
+
+    github.closed_nodes = [
+        None,
+        {"closedAt": "2026-11-01T10:00:00Z", "repository": {"name": "a", "owner": {"login": "x"}}},
+        {"closedAt": None, "repository": {"name": "b", "owner": {"login": "OCTO"}}},
+    ]
+
+    assert await job.fetch_dependabot_closed(app.state.services.collector.github, "octo") == {}
 
 
 async def test_a_pull_request_keeps_its_author_labels_and_checks(app, github: FakeGitHub) -> None:

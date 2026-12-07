@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import App from "./App.svelte";
-import { FEATURES, ME, STATUS, fakeApi, fakeAuthenticator, refuse } from "./testing";
+import { ALL_PAGES, FEATURES, ME, STATUS, fakeApi, fakeAuthenticator, finding, refuse } from "./testing";
 
 afterEach(() => {
   localStorage.clear();
@@ -119,6 +119,39 @@ describe("starting", () => {
     await fireEvent.click(await screen.findByRole("checkbox", { name: /Repositories/ }));
 
     expect(await screen.findByRole("link", { name: "Repositories" })).toBeInTheDocument();
+  });
+
+  it("opens on Attention with every page on, counting what is open, and moves to the others", async () => {
+    const { api } = fakeApi({
+      "GET /setup": { required: false },
+      "GET /auth/me": ME,
+      "GET /features": ALL_PAGES,
+      "GET /findings": { open: [finding(1), finding(2)], muted: [], resolved: [] },
+      "GET /repos": [],
+      "GET /pulls": [],
+    });
+    render(App, { api, authenticator: fakeAuthenticator() });
+
+    expect(await screen.findByRole("heading", { name: "Attention" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Attention/ })).toHaveTextContent("2");
+    await fireEvent.click(screen.getByRole("link", { name: "Pull requests" }));
+    expect(await screen.findByRole("heading", { name: "Pull requests" })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("link", { name: "Repositories" }));
+    expect(await screen.findByRole("heading", { name: "Repositories" })).toBeInTheDocument();
+  });
+
+  it("shows no badge when the findings cannot be read", async () => {
+    const { api } = fakeApi({
+      "GET /setup": { required: false },
+      "GET /auth/me": ME,
+      "GET /features": ALL_PAGES,
+      "GET /findings": refuse(500, "boom"),
+    });
+    location.hash = "#/settings";
+    render(App, { api, authenticator: fakeAuthenticator() });
+
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.getByRole("link", { name: "Attention" })).toBeInTheDocument();
   });
 
   it("says why it could not open after a login", async () => {

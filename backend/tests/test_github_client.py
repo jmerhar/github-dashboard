@@ -133,13 +133,15 @@ async def test_a_refusal_is_raised_as_its_kind(
     assert str(raised.value) == f"/r: {status} nope"
 
 
-async def test_a_refusal_that_is_not_json_keeps_its_text(
+async def test_a_refusal_that_is_not_json_is_named_by_its_status(
     client: GitHub, github: FakeGitHub
 ) -> None:
-    github.on("GET", "/r", reply_text(500, "<html>down</html>"))
+    github.on("GET", "/r", reply_text(504, "<!DOCTYPE html><html>a long page</html>"))
 
-    with pytest.raises(GitHubError, match="down"):
+    with pytest.raises(GitHubError) as raised:
         await client.get("/r")
+
+    assert str(raised.value) == "/r: 504 Gateway Timeout"
 
 
 async def test_a_file_is_read_raw_or_found_missing(client: GitHub, github: FakeGitHub) -> None:

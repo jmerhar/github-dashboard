@@ -46,6 +46,11 @@ class FakeGitHub:
     routes: dict[tuple[str, str], Handler] = field(default_factory=dict)
     graphql: list[Handler] = field(default_factory=list)
     requests: list[httpx2.Request] = field(default_factory=list)
+    #: What the search for recently closed Dependabot pull requests finds, answered apart from
+    #: the queue: ``(repository, closedAt)`` pairs.
+    closed_dependabot: list[tuple[str, str]] = field(default_factory=list)
+    #: The search's nodes as they are, in place of ``closed_dependabot``, for odd answers.
+    closed_nodes: list[Any] | None = None
 
     @property
     def transport(self) -> httpx2.MockTransport:
@@ -59,9 +64,20 @@ class FakeGitHub:
         """Answer the next GraphQL queries with ``data``, one each."""
         self.graphql.extend(reply(200, {"data": item}) for item in data)
 
+    def _closed(self) -> dict[str, Any]:
+        if self.closed_nodes is not None:
+            return {"search": {"nodes": self.closed_nodes}}
+        nodes = [
+            {"closedAt": at, "repository": {"name": name, "owner": {"login": "octo"}}}
+            for name, at in self.closed_dependabot
+        ]
+        return {"search": {"nodes": nodes}}
+
     def _handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
         if request.url.path == "/graphql" and request.method == "POST":
+            if "search(" in json.loads(request.content)["query"]:
+                return reply(200, {"data": self._closed()})(request)
             if not self.graphql:
                 raise AssertionError("an unexpected GraphQL query")
             return self.graphql.pop(0)(request)

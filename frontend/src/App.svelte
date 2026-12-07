@@ -7,7 +7,9 @@
   import LogOut from "@lucide/svelte/icons/log-out";
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
+  import Bell from "@lucide/svelte/icons/bell";
   import FolderGit from "@lucide/svelte/icons/folder-git-2";
+  import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Sun from "@lucide/svelte/icons/sun";
   import User from "@lucide/svelte/icons/user";
@@ -19,6 +21,8 @@
   import { chooseTheme, type Theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
   import Account from "./pages/Account.svelte";
+  import Attention from "./pages/Attention.svelte";
+  import Pulls from "./pages/Pulls.svelte";
   import Repos from "./pages/Repos.svelte";
   import Settings from "./pages/Settings.svelte";
 
@@ -27,17 +31,30 @@
 
   /** What the app is showing. */
   let stage = $state<"loading" | "setup" | "login" | "ready" | "error">("loading");
-  type Page = "repos" | "settings" | "account";
-  /** The page the address asks for: #/account, #/settings, or the repositories. */
-  const pageOf = (hash: string): Page =>
-    hash === "#/account" ? "account" : hash === "#/settings" ? "settings" : "repos";
-  let asked = $state<Page>(pageOf(location.hash));
+  type Page = "attention" | "repos" | "pulls" | "settings" | "account";
+  /** The pages that can be switched off, in the order the navigation lists them. */
+  const SWITCHED: Page[] = ["attention", "repos", "pulls"];
+  const ADDRESSES: Record<string, Page> = {
+    "#/repos": "repos",
+    "#/pulls": "pulls",
+    "#/settings": "settings",
+    "#/account": "account",
+  };
+  /** The page the address asks for; the bare address is the first page switched on. */
+  const pageOf = (hash: string): Page | null => ADDRESSES[hash] ?? null;
+  let asked = $state<Page | null>(pageOf(location.hash));
   let me = $state<Me | null>(null);
   let features = $state<Feature[]>([]);
   /** Whether a page's switch is on; the account and the settings cannot be switched off. */
   const enabled = (key: string) => features.find((feature) => feature.key === key)?.enabled ?? false;
-  /** The page shown: the one asked for, or the settings when that page is switched off. */
-  const page = $derived<Page>(asked === "repos" && !enabled("page.repos") ? "settings" : asked);
+  /** How many findings are open, for the Attention page's badge. */
+  let openFindings = $state<number | null>(null);
+  /** The page shown: the one asked for unless it is switched off, else the first page on. */
+  const page = $derived<Page>(
+    asked && !(SWITCHED.includes(asked) && !enabled(`page.${asked}`))
+      ? asked
+      : (SWITCHED.find((each) => enabled(`page.${each}`)) ?? "settings"),
+  );
   let problem = $state("");
   let offerPasskey = $state(false);
 
@@ -62,6 +79,9 @@
   /** The feature switches, which decide the pages offered. */
   async function loadFeatures(): Promise<void> {
     features = await api.features();
+    if (enabled("page.attention")) {
+      openFindings = (await api.findings().catch(() => null))?.open.length ?? null;
+    }
   }
 
   async function loggedIn(): Promise<void> {
@@ -162,8 +182,14 @@
     brand={m.app_name()}
     home="#/"
     pages={[
+      ...(enabled("page.attention")
+        ? [{ label: m.nav_attention(), href: "#/", icon: Bell, current: page === "attention", badge: openFindings || undefined }]
+        : []),
       ...(enabled("page.repos")
-        ? [{ label: m.nav_repos(), href: "#/", icon: FolderGit, current: page === "repos" }]
+        ? [{ label: m.nav_repos(), href: "#/repos", icon: FolderGit, current: page === "repos" }]
+        : []),
+      ...(enabled("page.pulls")
+        ? [{ label: m.nav_pulls(), href: "#/pulls", icon: GitPullRequest, current: page === "pulls" }]
         : []),
       { label: m.nav_settings(), href: "#/settings", icon: SettingsIcon, current: page === "settings" },
     ]}
@@ -191,8 +217,12 @@
       {authenticator}
       {errorMessage}
     />
-    {#if page === "repos"}
+    {#if page === "attention"}
+      <Attention {api} onCount={(count) => (openFindings = count)} />
+    {:else if page === "repos"}
       <Repos {api} />
+    {:else if page === "pulls"}
+      <Pulls {api} />
     {:else if page === "settings"}
       <Settings {api} onFeatures={(changed) => (features = changed)} />
     {:else}

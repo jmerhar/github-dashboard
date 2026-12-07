@@ -19,7 +19,7 @@ async def collector_status(db: DbDep, services: ServicesDep) -> StatusOut:
     settings = services.settings
     collector = services.collector
     states = {row.job: row for row in (await db.execute(select(SyncState))).scalars()}
-    needed = features.needed_jobs(await features.load(db)) | {"snapshot"}
+    needed = features.needed_jobs(await features.load(db))
     github = collector.github
     return StatusOut(
         owner=settings.github_owner,

@@ -54,6 +54,16 @@ query($owner: String!, $after: String, $first: Int!, $pulls: Int!) {
 """
 
 
+#: The Dependabot pull requests merged or closed most recently, across the owner's repositories.
+CLOSED_DEPENDABOT = """
+query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes { ... on PullRequest { closedAt repository { name owner { login } } } }
+  }
+}
+"""
+
+
 class OwnerNotFound(Exception):
     """GitHub knows no account or organisation by the configured name."""
 
@@ -82,7 +92,24 @@ async def fetch(github: GitHub, owner: str) -> list[dict[str, Any]]:
         after = page["pageInfo"]["endCursor"]
 
 
-async def store(db: AsyncSession, nodes: list[dict[str, Any]]) -> None:
+async def fetch_dependabot_closed(github: GitHub, owner: str) -> dict[str, datetime]:
+    """When a Dependabot pull request was last merged or closed in each repository, among the
+    hundred most recently updated; a repository with none among them is left out."""
+    query = f"is:pr is:closed author:app/dependabot user:{owner} sort:updated-desc"
+    data = await github.graphql(CLOSED_DEPENDABOT, {"q": query})
+    closed: dict[str, datetime] = {}
+    for node in data["search"]["nodes"]:
+        if not node or node["repository"]["owner"]["login"].lower() != owner.lower():
+            continue
+        name, at = node["repository"]["name"], _time(node["closedAt"])
+        if at is not None and (name not in closed or at > closed[name]):
+            closed[name] = at
+    return closed
+
+
+async def store(
+    db: AsyncSession, nodes: list[dict[str, Any]], dependabot_closed: dict[str, datetime]
+) -> None:
     """Make the stored repositories and pull requests match ``nodes``.
 
     Repositories are matched by GitHub's id, so a rename keeps its history; one no longer listed
@@ -95,6 +122,7 @@ async def store(db: AsyncSession, nodes: list[dict[str, Any]]) -> None:
         seen.add(node["databaseId"])
         repo = existing.get(node["databaseId"]) or Repo(github_id=node["databaseId"])
         _fill(repo, node)
+        repo.dependabot_closed_at = dependabot_closed.get(node["name"])
         repo.synced_at = now
         db.add(repo)
         await db.flush()

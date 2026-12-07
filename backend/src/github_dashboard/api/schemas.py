@@ -162,3 +162,54 @@ class StatusOut(BaseModel):
     token_expires_at: datetime | None
     rate: list[RateOut]
     jobs: list[JobOut]
+
+
+class FindingOut(Out):
+    """Something that needs attention."""
+
+    id: int
+    rule: str
+    repo: str | None
+    severity: str
+    title: str
+    detail: str
+    url: str | None
+    first_seen_at: datetime
+    last_seen_at: datetime
+    resolved_at: datetime | None
+    snoozed_until: datetime | None
+    acknowledged_at: datetime | None
+
+
+class FindingsOut(BaseModel):
+    """The Attention page: what is open, what is hidden for now, what resolved lately."""
+
+    open: list[FindingOut]
+    #: Snoozed or acknowledged.
+    muted: list[FindingOut]
+    #: Resolved within the last day.
+    resolved: list[FindingOut]
+
+
+class SnoozeIn(BaseModel):
+    days: int = Field(ge=1, le=365)
+
+
+class PullOut(BaseModel):
+    """An open pull request on the PRs page."""
+
+    repo: str
+    number: int
+    title: str
+    url: str
+    author: str | None
+    draft: bool
+    labels: list[str]
+    check_state: str | None
+    created_at: datetime
+    updated_at: datetime
+    #: ``review`` (someone else's), ``mine``, ``dependabot``, or ``bot`` (another bot's).
+    group: str
+    #: For Dependabot's: what the daily merge job does with it (merge, pending, failing,
+    #: majors, held, no_checks).
+    verdict: str | None

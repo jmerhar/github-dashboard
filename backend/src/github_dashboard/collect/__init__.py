@@ -20,10 +20,11 @@ from datetime import datetime
 
 from jigkit.db import session_scope
 from jigkit.heartbeat import Heartbeat
+from jigkit.notify import Sender
 from jigkit.scheduler import Job, Schedule
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from .. import backups, features
+from .. import backups, features, findings, notifications
 from ..config import Settings
 from ..github.client import GitHub
 from ..models import SyncState, utcnow
@@ -31,8 +32,9 @@ from . import repos
 
 logger = logging.getLogger(__name__)
 
-#: How often each job runs, in seconds.
-INTERVALS = {"repos": 600.0, "snapshot": 900.0}
+#: How often each job runs, in seconds. A round runs the due jobs in this order, so the rules
+#: see what the fetching jobs stored in the same round.
+INTERVALS = {"repos": 600.0, "findings": 300.0, "digest": 300.0, "snapshot": 900.0}
 
 
 @dataclass
@@ -45,12 +47,18 @@ class Collector:
     #: None when no token or owner is configured: then only the snapshot runs.
     github: GitHub | None
     heartbeat: Heartbeat | None = None
+    #: Delivers the urgent notifications and the digest.
+    sender: Sender | None = None
     now: Callable[[], datetime] = utcnow
 
     def __post_init__(self) -> None:
         self.wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
-        work: dict[str, Callable[[], Awaitable[None]]] = {"snapshot": self._snapshot}
+        work: dict[str, Callable[[], Awaitable[None]]] = {
+            "findings": self._findings,
+            "digest": self._digest,
+            "snapshot": self._snapshot,
+        }
         if self.github is not None:
             work["repos"] = self._repos
         self.jobs = {name: work[name] for name in INTERVALS if name in work}
@@ -96,7 +104,7 @@ class Collector:
         the round as failed without logging the error a second time.
         """
         async with session_scope(self.sessionmaker) as db:
-            if name != "snapshot" and name not in features.needed_jobs(await features.load(db)):
+            if name not in features.needed_jobs(await features.load(db)):
                 return True
             state = await db.get(SyncState, name) or SyncState(job=name, failures=0)
             state.last_started_at = self.now()
@@ -122,9 +130,45 @@ class Collector:
 
     async def _repos(self) -> None:
         assert self.github is not None and self.settings.github_owner
-        nodes = await repos.fetch(self.github, self.settings.github_owner)
+        owner = self.settings.github_owner
+        nodes = await repos.fetch(self.github, owner)
+        closed = await repos.fetch_dependabot_closed(self.github, owner)
         async with session_scope(self.sessionmaker) as db:
-            await repos.store(db, nodes)
+            await repos.store(db, nodes, closed)
+
+    async def _findings(self) -> None:
+        """Run the rules over what is stored, record the outcome, and send what is urgent."""
+        now = self.now()
+        async with session_scope(self.sessionmaker) as db:
+            states = await features.load(db)
+            ctx = await findings.context(db, now, self.settings.github_owner or "", self.github)
+            await findings.record(db, findings.evaluate(ctx, states), now)
+            url = self.settings.notify_url
+            if url and self.sender and states["notify.urgent"].enabled:
+                await notifications.send_urgent(db, self.sender, url, now, self.settings.public_url)
+
+    async def _digest(self) -> None:
+        """Send today's digest once its time has passed."""
+        url = self.settings.notify_url
+        now = self.now()
+        async with session_scope(self.sessionmaker) as db:
+            state = (await features.load(db))["notify.digest"]
+            if not (url and self.sender and state.enabled):
+                return
+            sent = await db.get(SyncState, "digest_sent")
+            last = sent.last_success_at if sent else None
+            local = now.astimezone(self.settings.zone)
+            if not notifications.digest_due(local, state.params["time"], last, self.settings.zone):
+                return
+            ok = await notifications.digest(
+                db, self.sender, url, now, last, state.params["always"], self.settings.public_url
+            )
+            if not ok:
+                raise RuntimeError("the digest could not be sent")
+            if sent is None:
+                sent = SyncState(job="digest_sent", failures=0)
+                db.add(sent)
+            sent.last_success_at = now
 
     async def _snapshot(self) -> None:
         local = self.now().astimezone(self.settings.zone)

@@ -85,7 +85,7 @@ describe("Settings", () => {
     expect(calls.at(-1)!.body).toEqual({ enabled: true, params: { days: 30 } });
     expect(screen.getByText("Saved.")).toBeInTheDocument();
 
-    const days = screen.getByLabelText("days");
+    const days = screen.getByLabelText("After (days)");
     await fireEvent.change(days, { target: { value: "-1" } });
     await fireEvent.change(days, { target: { value: "2.5" } });
     expect(calls.filter((call) => call.method === "PUT")).toHaveLength(1);
@@ -102,6 +102,31 @@ describe("Settings", () => {
     render(Settings, { api });
     await fireEvent.click(await screen.findByRole("checkbox", { name: /Repositories/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Some of that is not valid.");
+  });
+});
+
+describe("thresholds", () => {
+  it("edits a yes or no and a text threshold by their types", async () => {
+    const stuck: Feature = {
+      key: "rule.dependabot_stuck",
+      kind: "rule",
+      enabled: true,
+      default: true,
+      params: { forks: false, no_checks_repos: "" },
+      defaults: { forks: false, no_checks_repos: "" },
+    };
+    const { api, calls } = fakeApi({
+      "GET /status": STATUS,
+      "GET /features": [stuck],
+      "PUT /features/rule.dependabot_stuck": (body: unknown) => ({ ...stuck, ...(body as object) }),
+    });
+    render(Settings, { api });
+
+    await fireEvent.click(await screen.findByLabelText("Include forks"));
+    await waitFor(() => expect(calls.at(-1)!.body).toEqual({ enabled: true, params: { forks: true, no_checks_repos: "" } }));
+    const repos = screen.getByLabelText("Repositories without checks (comma-separated)");
+    await fireEvent.change(repos, { target: { value: "  site, docs " } });
+    await waitFor(() => expect(calls.at(-1)!.body).toEqual({ enabled: true, params: { forks: true, no_checks_repos: "site, docs" } }));
   });
 });
 

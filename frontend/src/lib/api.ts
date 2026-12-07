@@ -15,6 +15,9 @@ export type Feature = Schemas["FeatureOut"];
 export type FeatureIn = Schemas["FeatureIn"];
 export type Status = Schemas["StatusOut"];
 export type Job = Schemas["JobOut"];
+export type FindingItem = Schemas["FindingOut"];
+export type Findings = Schemas["FindingsOut"];
+export type Pull = Schemas["PullOut"];
 export type Passkey = Schemas["PasskeyOut"];
 export type SessionOut = Schemas["SessionOut"];
 
@@ -47,6 +50,12 @@ export class Api extends ApiClient {
   passkeyLogIn = (credential: unknown) => this.request<Me>("POST", "/auth/passkey-login", { credential });
 
   repos = () => this.request<Repo[]>("GET", "/repos");
+  pulls = () => this.request<Pull[]>("GET", "/pulls");
+
+  findings = () => this.request<Findings>("GET", "/findings");
+  snooze = (id: number, days: number) => this.request<FindingItem>("POST", `/findings/${id}/snooze`, { days });
+  acknowledge = (id: number) => this.request<FindingItem>("POST", `/findings/${id}/acknowledge`);
+  restore = (id: number) => this.request<FindingItem>("POST", `/findings/${id}/restore`);
 
   features = () => this.request<Feature[]>("GET", "/features");
   updateFeature = (key: string, body: FeatureIn) => this.request<Feature>("PUT", `/features/${key}`, body);

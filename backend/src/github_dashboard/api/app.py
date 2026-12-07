@@ -21,7 +21,7 @@ from .. import __summary__, __version__
 from ..auth import WRITE_HEADER_VALUE
 from ..config import Settings, get_settings
 from .deps import build_services
-from .routers import account, auth, features, passkeys, repos, setup, status
+from .routers import account, auth, features, findings, passkeys, pulls, repos, setup, status
 
 API_PREFIX = "/api"
 #: The app's name and description, for its manifest.
@@ -77,7 +77,7 @@ def create_app(
     )
     # Each route asks for the session itself (SessionDep, or get_session on its router); setup
     # and the two logins are the only routes open without one.
-    for module in (setup, auth, passkeys, account, features, repos, status):
+    for module in (setup, auth, passkeys, account, features, findings, pulls, repos, status):
         app.include_router(module.router, prefix=API_PREFIX)
     # Every write needs the interface's header and, with an Origin, the app's own; with the
     # SameSite=Lax session cookie this is the second of two locks against cross-site writes.

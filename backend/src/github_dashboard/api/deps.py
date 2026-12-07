@@ -68,14 +68,15 @@ def build_services(
         if settings.heartbeat_url
         else None
     )
+    sender = sender or AppriseSender()
     return Services(
         settings=settings,
         engine=engine,
         sessionmaker=sessionmaker,
         throttle=LoginThrottle(settings.login_attempts_per_minute),
-        sender=sender or AppriseSender(),
+        sender=sender,
         http=http,
-        collector=Collector(settings, engine, sessionmaker, github, heartbeat),
+        collector=Collector(settings, engine, sessionmaker, github, heartbeat, sender),
     )
 
 

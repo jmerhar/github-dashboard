@@ -187,7 +187,8 @@ def _error(response: httpx2.Response, path: str) -> GitHubError:
     try:
         message = response.json().get("message", "")
     except ValueError:
-        message = response.text[:200]
+        # An error page (GitHub's own for a gateway timeout is HTML): its status says enough.
+        message = response.reason_phrase
     status = response.status_code
     if status == 404:
         return NotFound(status, message, path)

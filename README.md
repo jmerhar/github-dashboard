@@ -20,12 +20,34 @@ lives in `./data`.
 
 ## What it shows
 
+- **Attention**, the home page: everything the rules below found, most urgent first. Each can
+  be snoozed for a week or a month, or acknowledged until it changes.
 - **Repositories:** every repository of the owner with its default branch's combined check
   state, open pull requests (Dependabot's, the owner's, everyone else's), open issues, last
   push, the date GitHub pauses Dependabot alerts (a year after the last push), and the latest
   release.
+- **Pull requests:** every open one, grouped by who it waits on, with what a daily merge job
+  does with each of Dependabot's.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
-  and a switch for every feature. A page switched off disappears and its polling stops.
+  and a switch and thresholds for every page, rule and notification. A page switched off
+  disappears and its polling stops.
+
+### Rules
+
+| Rule | Severity | Raised when |
+|---|---|---|
+| CI failing | urgent | the checks on a default branch failed |
+| Collector health | urgent | a job has failed for an hour, a rate limit is spent, or the token expires within 14 days |
+| Dependabot pause | warning, then urgent | no Dependabot pull request merged or closed for 30 days (urgent from 75); GitHub pauses version updates at 90 |
+| Dependabot left open | warning | a Dependabot pull request a merge job leaves: labelled `hold`, a `-majors` group, failing, pending for two days, or without checks |
+| Pull requests waiting | warning | someone else's pull request, or one of the owner's open for 14 days |
+| Idle repositories | info | no push for a year |
+
+### Notifications
+
+With `NOTIFY_URL` set, an urgent finding is sent as soon as it appears, once, and a daily digest
+lists what is open, what is new and what resolved. Snoozed and acknowledged findings are left
+out of both.
 
 ## The token
 

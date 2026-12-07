@@ -32,9 +32,34 @@ class Feature:
     params: dict[str, Any] = field(default_factory=dict)
 
 
-FEATURES: tuple[Feature, ...] = (Feature("page.repos", "page", jobs=("repos",)),)
+FEATURES: tuple[Feature, ...] = (
+    Feature("page.attention", "page", jobs=("repos",)),
+    Feature("page.repos", "page", jobs=("repos",)),
+    Feature("page.pulls", "page", jobs=("repos",)),
+    Feature("rule.ci_failing", "rule", jobs=("repos",)),
+    Feature("rule.collector", "rule", params={"stale_minutes": 60, "token_days": 14}),
+    Feature(
+        "rule.dependabot_pause",
+        "rule",
+        jobs=("repos",),
+        params={"warn_days": 30, "urgent_days": 75, "forks": False},
+    ),
+    Feature(
+        "rule.dependabot_stuck",
+        "rule",
+        jobs=("repos",),
+        params={"pending_days": 2, "no_checks_repos": "", "forks": False},
+    ),
+    Feature("rule.pull_requests", "rule", jobs=("repos",), params={"own_days": 14}),
+    Feature("rule.idle_repos", "rule", jobs=("repos",), params={"days": 365}),
+    Feature("notify.urgent", "notification"),
+    Feature("notify.digest", "notification", params={"time": "08:00", "always": False}),
+)
 
 BY_KEY = {feature.key: feature for feature in FEATURES}
+
+#: Collector jobs that run whatever is switched on: they act on what the other jobs stored.
+ALWAYS = frozenset({"findings", "digest", "snapshot"})
 
 
 @dataclass(frozen=True)
@@ -67,5 +92,7 @@ async def load(db: AsyncSession) -> dict[str, FeatureState]:
 
 
 def needed_jobs(states: dict[str, FeatureState]) -> set[str]:
-    """The collector jobs some enabled feature reads from."""
-    return {job for state in states.values() if state.enabled for job in state.feature.jobs}
+    """The collector jobs that run: those some enabled feature reads from, and the ones that
+    always do."""
+    wanted = {job for state in states.values() if state.enabled for job in state.feature.jobs}
+    return wanted | ALWAYS

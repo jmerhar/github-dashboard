@@ -83,9 +83,16 @@
     }
   }
 
-  function setParam(feature: Feature, name: string, raw: string): void {
-    const value = Number(raw);
-    if (!Number.isInteger(value) || value < 0) return;
+  /** Save a threshold, typed like its default: a whole number, a yes or no, or text. */
+  function setParam(feature: Feature, name: string, raw: string | boolean): void {
+    const kind = typeof feature.defaults[name];
+    let value: string | number | boolean = raw;
+    if (kind === "number") {
+      value = Number(raw);
+      if (!Number.isInteger(value) || value < 0) return;
+    } else if (kind === "string") {
+      value = String(raw).trim();
+    }
     void save(feature, feature.enabled, { ...feature.params, [name]: value });
   }
 
@@ -187,13 +194,23 @@
             </label>
             {#each Object.entries(feature.params) as [name, value] (name)}
               <label class="param">
-                {word(`param_${name}`, name)}
-                <input
-                  type="number"
-                  min="0"
-                  value={value}
-                  onchange={(event) => setParam(feature, name, event.currentTarget.value)}
-                />
+                {#if typeof value === "boolean"}
+                  <input
+                    type="checkbox"
+                    checked={value}
+                    onchange={(event) => setParam(feature, name, event.currentTarget.checked)}
+                  />
+                  {word(`param_${name}`, name)}
+                {:else}
+                  {word(`param_${name}`, name)}
+                  <input
+                    type={typeof value === "number" ? "number" : "text"}
+                    min={typeof value === "number" ? 0 : undefined}
+                    class={typeof value === "string" ? "text" : undefined}
+                    {value}
+                    onchange={(event) => setParam(feature, name, event.currentTarget.value)}
+                  />
+                {/if}
               </label>
             {/each}
             {#if saved === feature.key}<small role="status">{m.account_saved()}</small>{/if}

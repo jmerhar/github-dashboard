@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The Attention page, now the home page: findings from six rules (CI failing, collector health,
+  Dependabot's pause clock, Dependabot pull requests left open, pull requests waiting, idle
+  repositories), each to snooze or acknowledge, with a count in the navigation.
+- Notifications to `NOTIFY_URL`: urgent findings as they appear, and a daily digest.
+- The Pull requests page: every open pull request by who it waits on.
+- Thresholds of every kind in the settings: numbers, text and yes-or-no.
+
+### Changed
+
+- An error page GitHub answers with (a gateway timeout) is reported by its status, not its HTML.
+
 ## 0.1.4 — 2026-12-07
 
 ### Changed

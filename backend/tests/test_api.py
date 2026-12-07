@@ -196,7 +196,7 @@ async def test_the_status_without_a_token(new_client, settings, sender) -> None:
             status = (await browser.get("/api/status")).json()
 
     assert (status["configured"], status["token_expires_at"], status["rate"]) == (False, None, [])
-    assert [job["name"] for job in status["jobs"]] == ["snapshot"]
+    assert [job["name"] for job in status["jobs"]] == ["findings", "digest", "snapshot"]
 
 
 async def test_refresh_wakes_the_collector(client, user, app) -> None:
