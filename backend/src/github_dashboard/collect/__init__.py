@@ -28,13 +28,20 @@ from .. import backups, features, findings, notifications
 from ..config import Settings
 from ..github.client import GitHub
 from ..models import SyncState, utcnow
-from . import repos
+from . import actions, repos
 
 logger = logging.getLogger(__name__)
 
 #: How often each job runs, in seconds. A round runs the due jobs in this order, so the rules
 #: see what the fetching jobs stored in the same round.
-INTERVALS = {"repos": 600.0, "findings": 300.0, "digest": 300.0, "snapshot": 900.0}
+INTERVALS = {
+    "repos": 600.0,
+    "workflows": 3600.0,
+    "runs": 600.0,
+    "findings": 300.0,
+    "digest": 300.0,
+    "snapshot": 900.0,
+}
 
 
 @dataclass
@@ -61,6 +68,8 @@ class Collector:
         }
         if self.github is not None:
             work["repos"] = self._repos
+            work["workflows"] = self._workflows
+            work["runs"] = self._runs
         self.jobs = {name: work[name] for name in INTERVALS if name in work}
 
     @property
@@ -135,6 +144,14 @@ class Collector:
         closed = await repos.fetch_dependabot_closed(self.github, owner)
         async with session_scope(self.sessionmaker) as db:
             await repos.store(db, nodes, closed)
+
+    async def _workflows(self) -> None:
+        assert self.github is not None and self.settings.github_owner
+        await actions.sync_workflows(self.github, self.sessionmaker, self.settings.github_owner)
+
+    async def _runs(self) -> None:
+        assert self.github is not None and self.settings.github_owner
+        await actions.sync_runs(self.github, self.sessionmaker, self.settings.github_owner)
 
     async def _findings(self) -> None:
         """Run the rules over what is stored, record the outcome, and send what is urgent."""

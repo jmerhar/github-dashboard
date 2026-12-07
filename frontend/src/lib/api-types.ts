@@ -275,6 +275,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ci": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ci
+         * @description Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is
+         *     running now, from the runs of the last 30 days.
+         */
+        get: operations["ci_api_ci_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features": {
         parameters: {
             query?: never;
@@ -531,6 +552,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CiOut
+         * @description The CI page.
+         */
+        CiOut: {
+            /** Per Day */
+            per_day: components["schemas"]["DayCount"][];
+            /** Runners */
+            runners: components["schemas"]["RunnerUse"][];
+            /** Running */
+            running: components["schemas"]["RunningRun"][];
+            /** Slowest Jobs */
+            slowest_jobs: components["schemas"]["SlowJob"][];
+            summary: components["schemas"]["CiSummary"];
+            /** Workflows */
+            workflows: components["schemas"]["WorkflowStats"][];
+        };
+        /** CiSummary */
+        CiSummary: {
+            /** Minutes 7D */
+            minutes_7d: number;
+            /** Running */
+            running: number;
+            /** Runs 7D */
+            runs_7d: number;
+            /** Success 7D */
+            success_7d: number | null;
+        };
+        /** DayCount */
+        DayCount: {
+            /** Date */
+            date: string;
+            /** Failures */
+            failures: number;
+            /** Runs */
+            runs: number;
+        };
         /** FeatureIn */
         FeatureIn: {
             /** Enabled */
@@ -839,6 +897,50 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * RunPoint
+         * @description One run, as a mark in a workflow's history.
+         */
+        RunPoint: {
+            /** Conclusion */
+            conclusion: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration */
+            duration: number | null;
+            /** Status */
+            status: string;
+            /** Url */
+            url: string;
+        };
+        /** RunnerUse */
+        RunnerUse: {
+            /** Jobs */
+            jobs: number;
+            /** Minutes */
+            minutes: number;
+            /** Runner */
+            runner: string;
+        };
+        /** RunningRun */
+        RunningRun: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Name */
+            name: string;
+            /** Repo */
+            repo: string;
+            /** Status */
+            status: string;
+            /** Url */
+            url: string;
+        };
         /** SessionOut */
         SessionOut: {
             /**
@@ -877,6 +979,19 @@ export interface components {
         SetupState: {
             /** Required */
             required: boolean;
+        };
+        /** SlowJob */
+        SlowJob: {
+            /** Job */
+            job: string;
+            /** P50 */
+            p50: number;
+            /** Repo */
+            repo: string;
+            /** Runs */
+            runs: number;
+            /** Workflow */
+            workflow: string;
         };
         /** SnoozeIn */
         SnoozeIn: {
@@ -917,6 +1032,36 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WorkflowStats
+         * @description One workflow on the CI page, over the last 30 days.
+         */
+        WorkflowStats: {
+            /** Name */
+            name: string;
+            /** P50 */
+            p50: number | null;
+            /** P95 */
+            p95: number | null;
+            /** Queue P50 */
+            queue_p50: number | null;
+            /** Recent */
+            recent: components["schemas"]["RunPoint"][];
+            /** Repo */
+            repo: string;
+            /** Runs */
+            runs: number;
+            /** Scheduled */
+            scheduled: boolean;
+            /** State */
+            state: string | null;
+            /** Success 30D */
+            success_30d: number | null;
+            /** Success 7D */
+            success_7d: number | null;
+            /** Url */
+            url: string;
         };
     };
     responses: never;
@@ -1284,6 +1429,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ci_api_ci_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiOut"];
                 };
             };
         };

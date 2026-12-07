@@ -20,6 +20,7 @@ describe("Api", () => {
     await api.passkeyLogIn({ id: "c" });
     await api.repos();
     await api.pulls();
+    await api.ci();
     await api.findings();
     await api.snooze(2, 7);
     await api.acknowledge(2);
@@ -46,6 +47,7 @@ describe("Api", () => {
       "POST /auth/passkey-login",
       "GET /repos",
       "GET /pulls",
+      "GET /ci",
       "GET /findings",
       "POST /findings/2/snooze",
       "POST /findings/2/acknowledge",

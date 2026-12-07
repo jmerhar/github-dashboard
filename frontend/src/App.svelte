@@ -10,6 +10,7 @@
   import Bell from "@lucide/svelte/icons/bell";
   import FolderGit from "@lucide/svelte/icons/folder-git-2";
   import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
+  import Workflow from "@lucide/svelte/icons/workflow";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Sun from "@lucide/svelte/icons/sun";
   import User from "@lucide/svelte/icons/user";
@@ -22,6 +23,7 @@
   import { m } from "./paraglide/messages.js";
   import Account from "./pages/Account.svelte";
   import Attention from "./pages/Attention.svelte";
+  import Ci from "./pages/Ci.svelte";
   import Pulls from "./pages/Pulls.svelte";
   import Repos from "./pages/Repos.svelte";
   import Settings from "./pages/Settings.svelte";
@@ -31,12 +33,13 @@
 
   /** What the app is showing. */
   let stage = $state<"loading" | "setup" | "login" | "ready" | "error">("loading");
-  type Page = "attention" | "repos" | "pulls" | "settings" | "account";
+  type Page = "attention" | "repos" | "pulls" | "ci" | "settings" | "account";
   /** The pages that can be switched off, in the order the navigation lists them. */
-  const SWITCHED: Page[] = ["attention", "repos", "pulls"];
+  const SWITCHED: Page[] = ["attention", "repos", "pulls", "ci"];
   const ADDRESSES: Record<string, Page> = {
     "#/repos": "repos",
     "#/pulls": "pulls",
+    "#/ci": "ci",
     "#/settings": "settings",
     "#/account": "account",
   };
@@ -191,6 +194,7 @@
       ...(enabled("page.pulls")
         ? [{ label: m.nav_pulls(), href: "#/pulls", icon: GitPullRequest, current: page === "pulls" }]
         : []),
+      ...(enabled("page.ci") ? [{ label: m.nav_ci(), href: "#/ci", icon: Workflow, current: page === "ci" }] : []),
       { label: m.nav_settings(), href: "#/settings", icon: SettingsIcon, current: page === "settings" },
     ]}
     account={{
@@ -223,6 +227,8 @@
       <Repos {api} />
     {:else if page === "pulls"}
       <Pulls {api} />
+    {:else if page === "ci"}
+      <Ci {api} />
     {:else if page === "settings"}
       <Settings {api} onFeatures={(changed) => (features = changed)} />
     {:else}

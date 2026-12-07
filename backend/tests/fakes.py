@@ -149,3 +149,51 @@ def repos_page(nodes: list[dict[str, Any] | None], *, cursor: str | None = None)
             }
         }
     }
+
+
+def workflow_item(github_id: int, name: str = "CI", **changes: Any) -> dict[str, Any]:
+    """A workflow as the REST API lists it."""
+    item = {
+        "id": github_id,
+        "name": name,
+        "path": f".github/workflows/{name.lower()}.yml",
+        "state": "active",
+        "created_at": "2025-06-01T10:00:00Z",
+    }
+    item.update(changes)
+    return item
+
+
+def run_item(github_id: int, workflow_id: int = 1, **changes: Any) -> dict[str, Any]:
+    """A completed, successful workflow run as the REST API lists it: three minutes long."""
+    item = {
+        "id": github_id,
+        "workflow_id": workflow_id,
+        "name": "CI",
+        "event": "push",
+        "head_branch": "main",
+        "head_sha": "c" * 40,
+        "status": "completed",
+        "conclusion": "success",
+        "run_attempt": 1,
+        "html_url": f"https://github.test/octo/app/actions/runs/{github_id}",
+        "created_at": "2026-12-06T10:00:00Z",
+        "run_started_at": "2026-12-06T10:00:10Z",
+        "updated_at": "2026-12-06T10:03:10Z",
+    }
+    item.update(changes)
+    return item
+
+
+def job_item(name: str = "test", labels: list[str] | None = None, **changes: Any) -> dict[str, Any]:
+    """A job of a run: queued ten seconds, ran two minutes."""
+    item = {
+        "name": name,
+        "conclusion": "success",
+        "labels": labels if labels is not None else ["ubuntu-latest"],
+        "created_at": "2026-12-06T10:00:10Z",
+        "started_at": "2026-12-06T10:00:20Z",
+        "completed_at": "2026-12-06T10:02:20Z",
+    }
+    item.update(changes)
+    return item

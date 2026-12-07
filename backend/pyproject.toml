@@ -21,6 +21,9 @@ dependencies = [
     "pydantic-settings>=2.15",
     # The GitHub API client; the same HTTP library jigkit's heartbeat uses.
     "httpx2>=2.18",
+    # Workflow files, and when each scheduled one should have run.
+    "pyyaml>=6.0",
+    "cronsim>=2.9",
     # Time zones for TZ, which the slim base image may not carry.
     "tzdata>=2026.5",
 ]

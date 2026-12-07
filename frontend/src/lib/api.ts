@@ -18,6 +18,8 @@ export type Job = Schemas["JobOut"];
 export type FindingItem = Schemas["FindingOut"];
 export type Findings = Schemas["FindingsOut"];
 export type Pull = Schemas["PullOut"];
+export type Ci = Schemas["CiOut"];
+export type WorkflowStats = Schemas["WorkflowStats"];
 export type Passkey = Schemas["PasskeyOut"];
 export type SessionOut = Schemas["SessionOut"];
 
@@ -51,6 +53,7 @@ export class Api extends ApiClient {
 
   repos = () => this.request<Repo[]>("GET", "/repos");
   pulls = () => this.request<Pull[]>("GET", "/pulls");
+  ci = () => this.request<Ci>("GET", "/ci");
 
   findings = () => this.request<Findings>("GET", "/findings");
   snooze = (id: number, days: number) => this.request<FindingItem>("POST", `/findings/${id}/snooze`, { days });

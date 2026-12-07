@@ -9,12 +9,12 @@ and one that went away from one never seen.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
 from ..github.client import RateLimit
-from ..models import Repo, SyncState
+from ..models import Repo, SyncState, Workflow, WorkflowRun
 
 Severity = Literal["urgent", "warn", "info"]
 #: The order findings are listed and digested in.
@@ -47,6 +47,10 @@ class Context:
     needed_jobs: set[str]
     rate: dict[str, RateLimit]
     token_expires_at: datetime | None
+    #: Every workflow, each with its repository loaded.
+    workflows: list[Workflow] = field(default_factory=list)
+    #: The runs of the last 37 days, the longest any rule looks back.
+    runs: list[WorkflowRun] = field(default_factory=list)
 
 
 Rule = Callable[[Context, dict[str, Any]], list[Finding]]
@@ -64,7 +68,7 @@ def is_dependabot(login: str | None) -> bool:
 
 def all_rules() -> dict[str, Rule]:
     """Every rule by the key of the feature that switches it."""
-    from . import ci, collector, dependabot, pulls, repos
+    from . import actions, ci, collector, dependabot, pulls, repos
 
     return {
         "rule.ci_failing": ci.failing,
@@ -73,4 +77,8 @@ def all_rules() -> dict[str, Rule]:
         "rule.dependabot_stuck": dependabot.stuck,
         "rule.pull_requests": pulls.waiting,
         "rule.idle_repos": repos.idle,
+        "rule.workflow_disabled": actions.disabled,
+        "rule.schedule_overdue": actions.overdue,
+        "rule.ci_slower": actions.slower,
+        "rule.flaky": actions.flaky,
     }

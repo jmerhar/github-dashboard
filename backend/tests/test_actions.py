@@ -1,0 +1,533 @@
+"""GitHub Actions: the workflows and runs jobs, the CI rules, and the CI page."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fakes import (
+    FakeGitHub,
+    job_item,
+    reply,
+    reply_text,
+    repo_node,
+    repos_page,
+    run_item,
+    workflow_item,
+)
+from sqlalchemy import select
+
+from github_dashboard import features
+from github_dashboard.collect import actions
+from github_dashboard.models import Repo, Workflow, WorkflowJob, WorkflowRun
+from github_dashboard.rules import Context
+from github_dashboard.rules import actions as rules
+
+WORKFLOW_FILE = 'name: Nightly\non:\n  schedule:\n    - cron: "17 6 * * *"\n  push:\n'
+
+
+async def with_repo(app, github: FakeGitHub, name: str = "app", **changes) -> None:
+    github.queue_graphql(repos_page([repo_node(name, **changes)]))
+    assert await app.state.services.collector.run("repos")
+
+
+async def stored(app, model) -> list:
+    async with app.state.services.sessionmaker() as db:
+        return list((await db.execute(select(model))).scalars())
+
+
+class TestCrons:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            (WORKFLOW_FILE, ["17 6 * * *"]),
+            (
+                '"on":\n  schedule:\n    - cron: "0 0 * * 1"\n    - {}\n    - cron: ""\n',
+                ["0 0 * * 1"],
+            ),
+            ("on: push\n", []),
+            ("on:\n  push:\n", []),
+            ("- a list\n", []),
+            ("on: [\n", []),
+            (None, []),
+        ],
+    )
+    def test_the_schedule_is_read_from_the_file(self, text, expected) -> None:
+        assert actions.crons(text) == expected
+
+    @pytest.mark.parametrize(
+        ("labels", "kind"),
+        [
+            (["ubuntu-latest"], "linux"),
+            (["ubuntu-24.04-arm"], "linux-arm"),
+            (["macos-15"], "macos"),
+            (["windows-latest"], "windows"),
+            (["self-hosted", "linux"], "self-hosted"),
+            ([], "linux"),
+        ],
+    )
+    def test_the_runner_kind_comes_from_the_labels(self, labels, kind) -> None:
+        assert actions.runner(labels) == kind
+
+
+class TestWorkflowsJob:
+    async def test_workflows_and_their_schedules_are_stored(self, app, github: FakeGitHub) -> None:
+        await with_repo(app, github)
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/workflows",
+            reply(
+                200,
+                {
+                    "workflows": [
+                        workflow_item(1, "Nightly"),
+                        workflow_item(
+                            2, "Dependabot", path="dynamic/dependabot/dependabot-updates"
+                        ),
+                    ]
+                },
+            ),
+        )
+        github.on(
+            "GET",
+            "/repos/octo/app/contents/.github/workflows/nightly.yml",
+            reply_text(200, WORKFLOW_FILE),
+        )
+
+        assert await app.state.services.collector.run("workflows")
+
+        flows = {flow.github_id: flow for flow in await stored(app, Workflow)}
+        assert (flows[1].name, flows[1].crons, flows[1].state) == (
+            "Nightly",
+            ["17 6 * * *"],
+            "active",
+        )
+        assert flows[2].crons == []
+
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/workflows",
+            reply(200, {"workflows": [workflow_item(1, "Nightly", state="disabled_inactivity")]}),
+        )
+        await app.state.services.collector.run("workflows")
+        flows = await stored(app, Workflow)
+        assert [(f.github_id, f.state) for f in flows] == [(1, "disabled_inactivity")]
+
+    async def test_archived_repositories_are_skipped(self, app, github: FakeGitHub) -> None:
+        await with_repo(app, github, isArchived=True)
+        assert await app.state.services.collector.run("workflows")
+        assert await stored(app, Workflow) == []
+
+
+class TestRunsJob:
+    async def test_runs_and_their_jobs_are_stored(self, app, github: FakeGitHub) -> None:
+        await with_repo(app, github)
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/runs",
+            reply(
+                200,
+                {
+                    "workflow_runs": [
+                        run_item(10),
+                        run_item(
+                            11,
+                            status="in_progress",
+                            conclusion=None,
+                            updated_at="2026-12-06T10:01:00Z",
+                        ),
+                    ]
+                },
+            ),
+        )
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/runs/10/jobs",
+            reply(
+                200,
+                {
+                    "jobs": [
+                        job_item("test"),
+                        job_item("mac", ["macos-15"], started_at=None),
+                    ]
+                },
+            ),
+        )
+
+        assert await app.state.services.collector.run("runs")
+
+        runs = {run.github_id: run for run in await stored(app, WorkflowRun)}
+        assert (runs[10].duration, runs[10].jobs_read) == (180, True)
+        assert (runs[11].duration, runs[11].jobs_read) == (None, False)
+        jobs = {job.name: job for job in await stored(app, WorkflowJob)}
+        assert (jobs["test"].runner, jobs["test"].queued, jobs["test"].duration) == (
+            "linux",
+            10,
+            120,
+        )
+        assert (jobs["mac"].runner, jobs["mac"].queued, jobs["mac"].duration) == (
+            "macos",
+            None,
+            None,
+        )
+        first = [r for r in github.requests if r.url.path == "/repos/octo/app/actions/runs"][0]
+        assert first.url.params["created"].startswith(">=")
+
+    async def test_a_later_read_starts_before_the_newest_run_and_rereads_reruns(
+        self, app, github: FakeGitHub
+    ) -> None:
+        await with_repo(app, github)
+        github.on(
+            "GET", "/repos/octo/app/actions/runs", reply(200, {"workflow_runs": [run_item(10)]})
+        )
+        github.on("GET", "/repos/octo/app/actions/runs/10/jobs", reply(200, {"jobs": [job_item()]}))
+        collector = app.state.services.collector
+        await collector.run("runs")
+
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/runs",
+            reply(200, {"workflow_runs": [run_item(10, run_attempt=2)]}),
+        )
+        await collector.run("runs")
+
+        reads = [r for r in github.requests if r.url.path == "/repos/octo/app/actions/runs"]
+        assert reads[-1].url.params["created"] == ">=2026-12-04"
+        jobs_reads = [r for r in github.requests if r.url.path.endswith("/jobs")]
+        assert len(jobs_reads) == 2
+        assert len(await stored(app, WorkflowJob)) == 1
+
+    async def test_runs_older_than_half_a_year_are_dropped(self, app, github: FakeGitHub) -> None:
+        await with_repo(app, github)
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/runs",
+            reply(
+                200,
+                {
+                    "workflow_runs": [
+                        run_item(
+                            1,
+                            created_at="2025-01-01T00:00:00Z",
+                            status="queued",
+                            run_started_at=None,
+                        ),
+                    ]
+                },
+            ),
+        )
+        assert await app.state.services.collector.run("runs")
+        assert await stored(app, WorkflowRun) == []
+
+
+NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)
+
+
+def make_repo(name="app", **fields) -> Repo:
+    values = {
+        "id": 1,
+        "name": name,
+        "url": f"https://github.test/octo/{name}",
+        "archived": False,
+        "fork": False,
+    }
+    values.update(fields)
+    return Repo(**values)
+
+
+def flow(
+    repo: Repo, github_id=1, crons=None, state="active", created=NOW - timedelta(days=200)
+) -> Workflow:
+    made = Workflow(
+        github_id=github_id,
+        name="Nightly",
+        path=".github/workflows/nightly.yml",
+        state=state,
+        crons=crons or [],
+        created_at=created,
+    )
+    made.repo = repo
+    return made
+
+
+def run(
+    created: datetime,
+    *,
+    workflow=1,
+    event="push",
+    conclusion="success",
+    duration=120,
+    attempt=1,
+    repo_id=1,
+) -> WorkflowRun:
+    return WorkflowRun(
+        repo_id=repo_id,
+        workflow_github_id=workflow,
+        name="CI",
+        event=event,
+        status="completed",
+        conclusion=conclusion,
+        duration=duration,
+        attempt=attempt,
+        created_at=created,
+    )
+
+
+def ctx(repos=(), workflows=(), runs=()) -> Context:
+    return Context(
+        now=NOW,
+        owner="octo",
+        repos=list(repos),
+        jobs={},
+        needed_jobs=set(),
+        rate={},
+        token_expires_at=None,
+        workflows=list(workflows),
+        runs=list(runs),
+    )
+
+
+def params(key, **changes):
+    return {**features.BY_KEY[key].params, **changes}
+
+
+class TestDisabled:
+    P = params("rule.workflow_disabled")
+
+    def test_disabled_for_inactivity_is_urgent_and_by_hand_a_warning(self) -> None:
+        repo = make_repo()
+        found = rules.disabled(
+            ctx(
+                workflows=[
+                    flow(repo, 1, state="disabled_inactivity"),
+                    flow(repo, 2, state="disabled_manually"),
+                    flow(repo, 3),
+                ]
+            ),
+            self.P,
+        )
+        assert [(f.key, f.severity) for f in found] == [
+            ("workflow_disabled:app:1", "urgent"),
+            ("workflow_disabled:app:2", "warn"),
+        ]
+        assert found[0].title == "GitHub disabled Nightly for inactivity"
+        assert found[0].url == "https://github.test/octo/app/actions/workflows/nightly.yml"
+
+    def test_archived_repositories_and_forks_are_left_alone_unless_asked(self) -> None:
+        archived, fork = make_repo(archived=True), make_repo("f", fork=True)
+        items = [
+            flow(archived, state="disabled_manually"),
+            flow(fork, 2, state="disabled_manually"),
+        ]
+        assert rules.disabled(ctx(workflows=items), self.P) == []
+        assert (
+            len(rules.disabled(ctx(workflows=items), params("rule.workflow_disabled", forks=True)))
+            == 1
+        )
+
+
+class TestOverdue:
+    P = params("rule.schedule_overdue")
+
+    def test_a_schedule_that_missed_its_last_two_fires_is_urgent(self) -> None:
+        repo = make_repo()
+        daily = flow(repo, crons=["0 6 * * *"])
+        ran = [run(datetime(2026, 12, 5, 6, 5, tzinfo=UTC), event="schedule")]
+        found = rules.overdue(ctx(workflows=[daily], runs=ran), self.P)
+        assert [f.key for f in found] == ["schedule_overdue:app:1"]
+        assert found[0].title == "Nightly has not run on schedule since 2026-12-05"
+        assert found[0].detail == "It should run on 0 6 * * * (UTC)."
+
+    def test_a_run_since_it_was_last_due_or_a_late_first_fire_is_fine(self) -> None:
+        repo = make_repo()
+        daily = flow(repo, crons=["0 6 * * *"])
+        on_time = [run(datetime(2026, 12, 6, 6, 40, tzinfo=UTC), event="schedule")]
+        assert rules.overdue(ctx(workflows=[daily], runs=on_time), self.P) == []
+        pushes = [run(datetime(2026, 12, 7, 6, 40, tzinfo=UTC), event="push")]
+        never = rules.overdue(ctx(workflows=[daily], runs=pushes), self.P)
+        assert never[0].title == "Nightly has not run on its schedule"
+
+    def test_new_inactive_unscheduled_far_and_broken_schedules_are_not_judged(self) -> None:
+        repo = make_repo()
+        items = [
+            flow(repo, 1, crons=["0 6 * * *"], created=NOW - timedelta(hours=10)),
+            flow(repo, 2, crons=["0 6 * * *"], state="disabled_manually"),
+            flow(repo, 3),
+            flow(repo, 4, crons=["0 0 1 1 *"]),
+            flow(repo, 5, crons=["not a cron"]),
+            flow(make_repo("fork", fork=True), 6, crons=["0 6 * * *"]),
+        ]
+        assert rules.overdue(ctx(workflows=items), self.P) == []
+
+    def test_the_latest_scheduled_run_counts(self) -> None:
+        repo = make_repo()
+        daily = flow(repo, crons=["0 6 * * *"])
+        ran = [
+            run(datetime(2026, 12, 6, 7, tzinfo=UTC), event="schedule"),
+            run(datetime(2026, 11, 1, tzinfo=UTC), event="schedule"),
+        ]
+        assert rules.overdue(ctx(workflows=[daily], runs=ran), self.P) == []
+
+
+class TestSlower:
+    P = params("rule.ci_slower")
+
+    def series(self, recent: int, before: int, count: int = 5, **extra) -> list[WorkflowRun]:
+        return [
+            run(NOW - timedelta(days=1, hours=i), duration=recent, **extra) for i in range(count)
+        ] + [run(NOW - timedelta(days=10 + i), duration=before, **extra) for i in range(count)]
+
+    def test_a_workflow_half_again_as_slow_is_a_warning(self) -> None:
+        found = rules.slower(ctx([make_repo()], runs=self.series(300, 120)), self.P)
+        assert [f.key for f in found] == ["ci_slower:app:1"]
+        assert found[0].title == "CI got slower: 5.0 min, from 2.0 min"
+
+    @pytest.mark.parametrize(
+        ("recent", "before", "count"),
+        [(170, 120, 5), (85, 30, 5), (300, 120, 4)],
+    )
+    def test_small_slowdowns_short_runs_and_few_runs_are_left_alone(
+        self, recent, before, count
+    ) -> None:
+        assert (
+            rules.slower(ctx([make_repo()], runs=self.series(recent, before, count)), self.P) == []
+        )
+
+    def test_failures_and_archived_or_unknown_repositories_are_left_alone(self) -> None:
+        failed = self.series(300, 120, conclusion="failure")
+        assert rules.slower(ctx([make_repo()], runs=failed), self.P) == []
+        assert (
+            rules.slower(ctx([make_repo(archived=True)], runs=self.series(300, 120)), self.P) == []
+        )
+        assert rules.slower(ctx([], runs=self.series(300, 120)), self.P) == []
+
+    def test_seconds_read_as_seconds(self) -> None:
+        assert rules._minutes(45) == "45 s"
+
+
+class TestFlaky:
+    P = params("rule.flaky")
+
+    def test_runs_passing_only_on_a_rerun_add_up(self) -> None:
+        runs = [run(NOW - timedelta(days=d), attempt=2) for d in (1, 3)] + [
+            run(NOW - timedelta(days=40), attempt=2)
+        ]
+        found = rules.flaky(ctx([make_repo()], runs=runs), self.P)
+        assert [(f.key, f.title) for f in found] == [
+            ("flaky:app:1", "CI passed only on a re-run 2 times")
+        ]
+
+    def test_one_rerun_failed_reruns_and_archived_repositories_are_left_alone(self) -> None:
+        once = [run(NOW - timedelta(days=1), attempt=2)]
+        failed = [run(NOW - timedelta(days=d), attempt=2, conclusion="failure") for d in (1, 2)]
+        twice = [run(NOW - timedelta(days=d), attempt=3) for d in (1, 2)]
+        assert rules.flaky(ctx([make_repo()], runs=once + failed), self.P) == []
+        assert rules.flaky(ctx([make_repo(archived=True)], runs=twice), self.P) == []
+        assert rules.flaky(ctx([], runs=twice), self.P) == []
+
+
+class TestCiPage:
+    async def test_the_page_sums_up_each_workflow(
+        self, client, user, app, github: FakeGitHub
+    ) -> None:
+        from github_dashboard.models import utcnow
+
+        now = utcnow()
+        stamp = lambda delta: (now - delta).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        await with_repo(app, github)
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/workflows",
+            reply(200, {"workflows": [workflow_item(1, "Nightly")]}),
+        )
+        github.on(
+            "GET",
+            "/repos/octo/app/contents/.github/workflows/nightly.yml",
+            reply_text(200, WORKFLOW_FILE),
+        )
+        runs = [
+            run_item(
+                1,
+                created_at=stamp(timedelta(days=2)),
+                run_started_at=stamp(timedelta(days=2)),
+                updated_at=stamp(timedelta(days=2, minutes=-2)),
+            ),
+            run_item(
+                2,
+                conclusion="failure",
+                created_at=stamp(timedelta(days=1)),
+                run_started_at=stamp(timedelta(days=1)),
+                updated_at=stamp(timedelta(days=1, minutes=-1)),
+            ),
+            run_item(3, conclusion="cancelled", created_at=stamp(timedelta(hours=5))),
+            run_item(
+                4,
+                workflow_id=99,
+                name="Gone",
+                created_at=stamp(timedelta(days=20)),
+                run_started_at=stamp(timedelta(days=20)),
+                updated_at=stamp(timedelta(days=20, minutes=-4)),
+            ),
+            run_item(
+                5,
+                status="queued",
+                conclusion=None,
+                created_at=stamp(timedelta(minutes=3)),
+                run_started_at=None,
+            ),
+        ]
+        github.on("GET", "/repos/octo/app/actions/runs", reply(200, {"workflow_runs": runs}))
+        for github_id in (2, 3, 4):
+            labels = ["macos-15"] if github_id == 4 else None
+            jobs = {"jobs": [job_item("build", labels)]}
+            github.on("GET", f"/repos/octo/app/actions/runs/{github_id}/jobs", reply(200, jobs))
+        first = [
+            job_item("build"),
+            job_item("lint", conclusion="failure"),
+            job_item("setup", started_at=None),
+        ]
+        github.on("GET", "/repos/octo/app/actions/runs/1/jobs", reply(200, {"jobs": first}))
+        collector = app.state.services.collector
+        assert await collector.run("workflows") and await collector.run("runs")
+
+        page = (await client.get("/api/ci")).json()
+
+        assert page["summary"] == {"runs_7d": 4, "success_7d": 0.5, "minutes_7d": 8.0, "running": 1}
+        flows = {f["name"]: f for f in page["workflows"]}
+        nightly = flows["Nightly"]
+        assert (nightly["scheduled"], nightly["state"], nightly["runs"]) == (True, "active", 4)
+        assert (nightly["success_7d"], nightly["p50"], nightly["queue_p50"]) == (0.5, 120, 10)
+        assert [p["conclusion"] for p in nightly["recent"]] == [
+            "success",
+            "failure",
+            "cancelled",
+            None,
+        ]
+        assert nightly["url"] == "https://github.test/octo/app/actions/workflows/nightly.yml"
+        gone = flows["Gone"]
+        assert (gone["state"], gone["url"], gone["success_7d"]) == (
+            None,
+            "https://github.test/octo/app/actions",
+            None,
+        )
+        assert page["slowest_jobs"][0] == {
+            "repo": "app",
+            "workflow": "CI",
+            "job": "build",
+            "p50": 120,
+            "runs": 3,
+        }
+        assert {r["runner"]: r["jobs"] for r in page["runners"]} == {"linux": 4, "macos": 1}
+        assert len(page["per_day"]) == 31
+        assert sum(day["failures"] for day in page["per_day"]) == 1
+        assert [r["status"] for r in page["running"]] == ["queued"]
+
+    async def test_the_page_follows_its_switch(self, client, user) -> None:
+        await client.put("/api/features/page.ci", json={"enabled": False})
+        assert (await client.get("/api/ci")).status_code == 404
+
+    def test_the_percentile_and_success_share(self) -> None:
+        from github_dashboard.api.routers.ci import percentile, success
+
+        assert percentile([], 0.5) is None
+        assert percentile([5, 1, 3], 0.5) == 3
+        assert percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.95) == 10
+        assert success([WorkflowRun(status="completed", conclusion="skipped")]) is None

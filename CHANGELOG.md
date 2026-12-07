@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The CI page: each workflow's success rate, run times, queue time and latest runs over 30
+  days, runs per day, the slowest jobs, runner minutes and what is running now.
+- Collector jobs reading every repository's workflows (hourly, with their schedules) and runs
+  (every ten minutes, with each completed run's jobs).
+- Rules for a disabled workflow, a scheduled workflow that stopped running, CI getting slower,
+  and CI that passes only on a re-run.
+
 ## 0.2.0 — 2026-12-07
 
 ### Added

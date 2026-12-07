@@ -1,6 +1,117 @@
 {
   "components": {
     "schemas": {
+      "CiOut": {
+        "description": "The CI page.",
+        "properties": {
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerUse"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
+          "running": {
+            "items": {
+              "$ref": "#/components/schemas/RunningRun"
+            },
+            "title": "Running",
+            "type": "array"
+          },
+          "slowest_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/SlowJob"
+            },
+            "title": "Slowest Jobs",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CiSummary"
+          },
+          "workflows": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStats"
+            },
+            "title": "Workflows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "workflows",
+          "slowest_jobs",
+          "runners",
+          "per_day",
+          "running"
+        ],
+        "title": "CiOut",
+        "type": "object"
+      },
+      "CiSummary": {
+        "properties": {
+          "minutes_7d": {
+            "title": "Minutes 7D",
+            "type": "number"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "runs_7d": {
+            "title": "Runs 7D",
+            "type": "integer"
+          },
+          "success_7d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success 7D"
+          }
+        },
+        "required": [
+          "runs_7d",
+          "success_7d",
+          "minutes_7d",
+          "running"
+        ],
+        "title": "CiSummary",
+        "type": "object"
+      },
+      "DayCount": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "runs",
+          "failures"
+        ],
+        "title": "DayCount",
+        "type": "object"
+      },
       "FeatureIn": {
         "properties": {
           "enabled": {
@@ -869,6 +980,112 @@
         "title": "RepoOut",
         "type": "object"
       },
+      "RunPoint": {
+        "description": "One run, as a mark in a workflow's history.",
+        "properties": {
+          "conclusion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conclusion"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conclusion",
+          "status",
+          "duration",
+          "created_at",
+          "url"
+        ],
+        "title": "RunPoint",
+        "type": "object"
+      },
+      "RunnerUse": {
+        "properties": {
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number"
+          },
+          "runner": {
+            "title": "Runner",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runner",
+          "minutes",
+          "jobs"
+        ],
+        "title": "RunnerUse",
+        "type": "object"
+      },
+      "RunningRun": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "name",
+          "status",
+          "created_at",
+          "url"
+        ],
+        "title": "RunningRun",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "created_at": {
@@ -944,6 +1161,39 @@
           "required"
         ],
         "title": "SetupState",
+        "type": "object"
+      },
+      "SlowJob": {
+        "properties": {
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "workflow",
+          "job",
+          "p50",
+          "runs"
+        ],
+        "title": "SlowJob",
         "type": "object"
       },
       "SnoozeIn": {
@@ -1069,6 +1319,120 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkflowStats": {
+        "description": "One workflow on the CI page, over the last 30 days.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "p50": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          },
+          "queue_p50": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue P50"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RunPoint"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scheduled": {
+            "title": "Scheduled",
+            "type": "boolean"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "success_30d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success 30D"
+          },
+          "success_7d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success 7D"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "name",
+          "state",
+          "url",
+          "scheduled",
+          "runs",
+          "success_7d",
+          "success_30d",
+          "p50",
+          "p95",
+          "queue_p50",
+          "recent"
+        ],
+        "title": "WorkflowStats",
         "type": "object"
       }
     }
@@ -1502,6 +1866,28 @@
         "summary": "End Session",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/ci": {
+      "get": {
+        "description": "Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is\nrunning now, from the runs of the last 30 days.",
+        "operationId": "ci_api_ci_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ci",
+        "tags": [
+          "ci"
         ]
       }
     },

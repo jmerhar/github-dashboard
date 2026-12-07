@@ -36,6 +36,9 @@ __all__ = [
     "Setting",
     "SyncState",
     "User",
+    "Workflow",
+    "WorkflowJob",
+    "WorkflowRun",
     "utcnow",
 ]
 
@@ -156,6 +159,79 @@ class SyncState(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     #: Failures since the last success.
     failures: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Workflow(Base):
+    """A GitHub Actions workflow of a repository."""
+
+    __tablename__ = "workflow"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    github_id: Mapped[int] = mapped_column(Integer, unique=True)
+    repo_id: Mapped[int] = mapped_column(ForeignKey("repo.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    path: Mapped[str] = mapped_column(String(300))
+    #: GitHub's ``active``, ``disabled_inactivity``, ``disabled_manually`` or ``disabled_fork``.
+    state: Mapped[str] = mapped_column(String(30))
+    #: The cron expressions of its ``schedule`` trigger; empty when it has none.
+    crons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+    repo: Mapped[Repo] = relationship()
+
+
+class WorkflowRun(Base):
+    """One run of a workflow, as its latest attempt left it."""
+
+    __tablename__ = "workflow_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    github_id: Mapped[int] = mapped_column(Integer, unique=True)
+    repo_id: Mapped[int] = mapped_column(ForeignKey("repo.id", ondelete="CASCADE"), index=True)
+    #: The workflow's GitHub id (``Workflow.github_id``); a run can outlive its workflow.
+    workflow_github_id: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    event: Mapped[str] = mapped_column(String(50))
+    branch: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    head_sha: Mapped[str] = mapped_column(String(40))
+    #: ``queued``, ``in_progress``, ``completed`` and GitHub's other states.
+    status: Mapped[str] = mapped_column(String(30))
+    conclusion: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    #: Above 1 when it was re-run.
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    url: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    #: Wall-clock seconds from its start to its end, once completed.
+    duration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    #: Whether its jobs have been read, which happens once it completes.
+    jobs_read: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    repo: Mapped[Repo] = relationship()
+    jobs: Mapped[list[WorkflowJob]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class WorkflowJob(Base):
+    """One job of a completed run."""
+
+    __tablename__ = "workflow_job"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("workflow_run.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(300))
+    conclusion: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    #: The runner it ran on: ``linux``, ``linux-arm``, ``macos``, ``windows`` or ``self-hosted``.
+    runner: Mapped[str] = mapped_column(String(30))
+    #: Seconds it waited for a runner, and seconds it ran.
+    queued: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    run: Mapped[WorkflowRun] = relationship(back_populates="jobs")
 
 
 class Finding(Base):

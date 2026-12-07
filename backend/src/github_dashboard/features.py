@@ -36,6 +36,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature("page.attention", "page", jobs=("repos",)),
     Feature("page.repos", "page", jobs=("repos",)),
     Feature("page.pulls", "page", jobs=("repos",)),
+    Feature("page.ci", "page", jobs=("repos", "workflows", "runs")),
     Feature("rule.ci_failing", "rule", jobs=("repos",)),
     Feature("rule.collector", "rule", params={"stale_minutes": 60, "token_days": 14}),
     Feature(
@@ -52,6 +53,17 @@ FEATURES: tuple[Feature, ...] = (
     ),
     Feature("rule.pull_requests", "rule", jobs=("repos",), params={"own_days": 14}),
     Feature("rule.idle_repos", "rule", jobs=("repos",), params={"days": 365}),
+    Feature("rule.workflow_disabled", "rule", jobs=("repos", "workflows"), params={"forks": False}),
+    Feature(
+        "rule.schedule_overdue",
+        "rule",
+        jobs=("repos", "workflows", "runs"),
+        params={"forks": False},
+    ),
+    Feature(
+        "rule.ci_slower", "rule", jobs=("repos", "runs"), params={"percent": 50, "min_runs": 5}
+    ),
+    Feature("rule.flaky", "rule", jobs=("repos", "runs"), params={"days": 30, "reruns": 2}),
     Feature("notify.urgent", "notification"),
     Feature("notify.digest", "notification", params={"time": "08:00", "always": False}),
 )

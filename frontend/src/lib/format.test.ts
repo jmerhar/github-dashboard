@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { day, daysUntil, relative } from "./format";
+import { day, daysUntil, duration, percent, relative } from "./format";
 
 const NOW = Date.parse("2026-12-07T12:00:00Z");
 
@@ -18,5 +18,10 @@ describe("format", () => {
     expect(relative("2026-12-07T09:00:00Z", NOW, "en-GB")).toBe("3 hours ago");
     expect(relative("2027-02-07T12:00:00Z", NOW, "en-GB")).toBe("in 2 months");
     expect(relative("2024-12-01T12:00:00Z", NOW, "en-GB")).toBe("2 years ago");
+  });
+
+  it("writes spans of seconds and shares", () => {
+    expect([null, undefined, 42, 125, 3600, 3725].map(duration)).toEqual(["–", "–", "42 s", "2 min 05 s", "1 h 00 min", "1 h 02 min"]);
+    expect([null, undefined, 0.5, 0.996].map(percent)).toEqual(["–", "–", "50%", "100%"]);
   });
 });

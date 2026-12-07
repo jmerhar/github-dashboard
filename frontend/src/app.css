@@ -350,3 +350,48 @@ details.findings > summary { cursor: pointer; color: var(--muted); margin: 0.5re
 .pulls th.pull small { display: block; }
 
 .features .param input.text { width: 16rem; }
+
+/* ---- CI -------------------------------------------------------------------------------- */
+
+.strip { display: block; overflow: visible; }
+.strip .run { fill: var(--muted); opacity: 0.55; }
+.strip .run.pass { fill: var(--positive); opacity: 1; }
+.strip .run.fail { fill: var(--danger); opacity: 1; }
+.strip .run.running { fill: var(--warning); opacity: 1; }
+.strip a:hover .run { stroke: var(--text); stroke-width: 1; }
+
+.rate.pass { color: var(--positive); }
+.rate.running { color: var(--warning); }
+.rate.fail { color: var(--danger); font-weight: 600; }
+
+table.workflows tbody th { font-weight: 400; min-width: 14rem; }
+table.workflows .title { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
+table.workflows .title a { color: var(--text); font-weight: 600; text-decoration: none; }
+table.workflows .title a:hover { color: var(--accent); text-decoration: underline; }
+table.workflows tbody th small { display: block; }
+
+.days { display: block; width: 100%; height: 6rem; }
+.days .hit { fill: transparent; }
+.days g:hover .hit { fill: var(--accent-soft); }
+.days .ok { fill: var(--accent); }
+.days .failed { fill: var(--danger); }
+.axis { display: flex; justify-content: space-between; margin-top: 0.25rem; }
+
+.legend { display: flex; gap: 1rem; list-style: none; padding: 0; margin: 0; font-size: 0.8125rem; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 0.35rem; }
+.swatch { width: 0.75rem; height: 0.75rem; border-radius: 3px; }
+.swatch.ok { background: var(--accent); }
+.swatch.failed { background: var(--danger); }
+
+.running ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.running li { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.two table.grid th { font-weight: 400; }
+
+.bars { list-style: none; padding: 0; margin: 0 0 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.bars li { display: grid; grid-template-columns: 6rem 1fr auto; gap: 0.75rem; align-items: center; }
+.bars .label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; }
+.bars .bar { height: 0.6rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
+.bars .bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.bars .value { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.875rem; }

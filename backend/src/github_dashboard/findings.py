@@ -17,12 +17,14 @@ from sqlalchemy.orm import selectinload
 
 from . import features
 from .github.client import GitHub
-from .models import Finding, Repo, SyncState
+from .models import Finding, Repo, SyncState, Workflow, WorkflowRun
 from .rules import SEVERITIES, Context, all_rules
 from .rules import Finding as Found
 
 #: How long resolved findings are kept.
 HISTORY = timedelta(days=365)
+#: How far back the rules look at runs.
+RUNS_WINDOW = timedelta(days=37)
 
 
 @dataclass
@@ -38,6 +40,8 @@ async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | 
     """Everything the rules look at, read from the database and the GitHub client."""
     repos = await db.execute(select(Repo).options(selectinload(Repo.pull_requests)))
     jobs = await db.execute(select(SyncState))
+    workflows = await db.execute(select(Workflow).options(selectinload(Workflow.repo)))
+    runs = await db.execute(select(WorkflowRun).where(WorkflowRun.created_at >= now - RUNS_WINDOW))
     return Context(
         now=now,
         owner=owner,
@@ -46,6 +50,8 @@ async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | 
         needed_jobs=features.needed_jobs(await features.load(db)),
         rate=dict(github.rate) if github else {},
         token_expires_at=github.token_expires_at if github else None,
+        workflows=list(workflows.scalars()),
+        runs=list(runs.scalars()),
     )
 
 

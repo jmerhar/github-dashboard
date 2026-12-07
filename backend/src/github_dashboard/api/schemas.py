@@ -213,3 +213,83 @@ class PullOut(BaseModel):
     #: For Dependabot's: what the daily merge job does with it (merge, pending, failing,
     #: majors, held, no_checks).
     verdict: str | None
+
+
+class RunPoint(BaseModel):
+    """One run, as a mark in a workflow's history."""
+
+    conclusion: str | None
+    status: str
+    duration: int | None
+    created_at: datetime
+    url: str
+
+
+class WorkflowStats(BaseModel):
+    """One workflow on the CI page, over the last 30 days."""
+
+    repo: str
+    name: str
+    #: The workflow's state on GitHub, or None for runs of a workflow no longer listed.
+    state: str | None
+    url: str
+    scheduled: bool
+    runs: int
+    #: Share of completed runs that succeeded, cancelled and skipped ones left out; None
+    #: without any.
+    success_7d: float | None
+    success_30d: float | None
+    #: Seconds, over successful runs.
+    p50: int | None
+    p95: int | None
+    #: Median seconds a job waited for a runner.
+    queue_p50: int | None
+    #: The latest runs, the oldest first.
+    recent: list[RunPoint]
+
+
+class SlowJob(BaseModel):
+    repo: str
+    workflow: str
+    job: str
+    p50: int
+    runs: int
+
+
+class RunnerUse(BaseModel):
+    runner: str
+    minutes: float
+    jobs: int
+
+
+class DayCount(BaseModel):
+    date: str
+    runs: int
+    failures: int
+
+
+class RunningRun(BaseModel):
+    repo: str
+    name: str
+    status: str
+    created_at: datetime
+    url: str
+
+
+class CiSummary(BaseModel):
+    runs_7d: int
+    success_7d: float | None
+    #: Runner minutes of the last 7 days, from the jobs read so far.
+    minutes_7d: float
+    running: int
+
+
+class CiOut(BaseModel):
+    """The CI page."""
+
+    summary: CiSummary
+    workflows: list[WorkflowStats]
+    slowest_jobs: list[SlowJob]
+    runners: list[RunnerUse]
+    per_day: list[DayCount]
+    running: list[RunningRun]

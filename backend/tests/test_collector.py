@@ -70,6 +70,8 @@ async def test_without_a_token_only_the_snapshot_runs(settings, sender) -> None:
 async def test_a_fully_successful_round_beats_the_heartbeat(settings, sender, github) -> None:
     settings.heartbeat_url = "https://kuma.test/api/push/token"
     github.on("GET", "/api/push/token", reply(200, {"ok": True}))
+    github.on("GET", "/repos/octo/a/actions/workflows", reply(200, {"workflows": []}))
+    github.on("GET", "/repos/octo/a/actions/runs", reply(200, {"workflow_runs": []}))
     github.queue_graphql(repos_page([repo_node("a")]), {"repositoryOwner": None})
     application = create_app(settings, sender, github.transport)
     async with application.router.lifespan_context(application):

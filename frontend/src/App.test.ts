@@ -140,6 +140,19 @@ describe("starting", () => {
     expect(await screen.findByRole("heading", { name: "Repositories" })).toBeInTheDocument();
   });
 
+  it("opens the CI page from the navigation", async () => {
+    const { api } = fakeApi({
+      "GET /setup": { required: false },
+      "GET /auth/me": ME,
+      "GET /features": [...ALL_PAGES, { ...ALL_PAGES[0]!, key: "page.ci" }],
+      "GET /findings": { open: [], muted: [], resolved: [] },
+      "GET /ci": refuse(500, "boom"),
+    });
+    render(App, { api, authenticator: fakeAuthenticator() });
+    await fireEvent.click(await screen.findByRole("link", { name: "CI" }));
+    expect(await screen.findByRole("heading", { name: "CI" })).toBeInTheDocument();
+  });
+
   it("shows no badge when the findings cannot be read", async () => {
     const { api } = fakeApi({
       "GET /setup": { required: false },

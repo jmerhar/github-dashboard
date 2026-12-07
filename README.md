@@ -28,6 +28,9 @@ lives in `./data`.
   release.
 - **Pull requests:** every open one, grouped by who it waits on, with what a daily merge job
   does with each of Dependabot's.
+- **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
+  waiting for a runner and its latest runs; runs per day, the slowest jobs, runner minutes, and
+  what is running now.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
   and a switch and thresholds for every page, rule and notification. A page switched off
   disappears and its polling stops.
@@ -42,6 +45,14 @@ lives in `./data`.
 | Dependabot left open | warning | a Dependabot pull request a merge job leaves: labelled `hold`, a `-majors` group, failing, pending for two days, or without checks |
 | Pull requests waiting | warning | someone else's pull request, or one of the owner's open for 14 days |
 | Idle repositories | info | no push for a year |
+| Workflow disabled | urgent, or warning | GitHub disabled a workflow for inactivity (urgent), or someone disabled it |
+| Schedule overdue | urgent | a scheduled workflow has not run since the second-last time its cron fired |
+| CI slower | warning | a workflow's median successful run of the last 7 days is 50% slower than the 30 days before, and a minute at least |
+| Flaky CI | warning | a workflow passed only on a re-run twice in 30 days |
+
+Forks are left out of the Dependabot and workflow rules unless their `forks` threshold is set:
+GitHub does not run an upstream's schedules in a fork, and a fork's dependencies are usually its
+upstream's business.
 
 ### Notifications
 
