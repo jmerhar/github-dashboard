@@ -470,7 +470,8 @@ export interface paths {
         };
         /**
          * List Repos
-         * @description Every repository the last sync saw, by name.
+         * @description Every repository the last sync saw, by name. A head commit without checks takes its CI
+         *     state from its workflow runs.
          */
         get: operations["list_repos_api_repos_get"];
         put?: never;

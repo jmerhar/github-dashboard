@@ -2191,7 +2191,7 @@
     },
     "/api/repos": {
       "get": {
-        "description": "Every repository the last sync saw, by name.",
+        "description": "Every repository the last sync saw, by name. A head commit without checks takes its CI\nstate from its workflow runs.",
         "operationId": "list_repos_api_repos_get",
         "responses": {
           "200": {
