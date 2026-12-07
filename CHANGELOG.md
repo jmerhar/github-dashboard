@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The icon is an owl cut out of a disc, dark on light pages and light on dark ones, in the
+  browser's tab and, larger and without a tile, beside the app's name in the header.
+
 ## 0.1.2 — 2026-12-07
 
 ### Changed

@@ -26,6 +26,8 @@
   --positive-bg: #dafbe1;
   --warning: #9a6700;
   --warning-bg: #fff8c5;
+  /* The app's mark: a dark disc on a light page, a light one on a dark page. */
+  --logo: url("/logo.svg");
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2359636e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -45,6 +47,7 @@
     --positive-bg: #192f28;
     --warning: #d29922;
     --warning-bg: #2e2a1f;
+    --logo: url("/logo-dark.svg");
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239198a1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
@@ -65,14 +68,17 @@
   --positive-bg: #192f28;
   --warning: #d29922;
   --warning-bg: #2e2a1f;
+  --logo: url("/logo-dark.svg");
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239198a1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
 /* The app's mark beside its name in the header. */
 .app-bar .brand {
-  padding-left: 1.9rem;
-  background: url("/favicon.svg") left center / 1.4rem no-repeat;
+  padding-left: 2.6rem;
+  min-height: 2rem;
+  background: var(--logo) left center / 2rem no-repeat;
+  line-height: 2rem;
 }
 
 /* ---- States ---------------------------------------------------------------------------- */
