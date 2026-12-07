@@ -11,6 +11,22 @@
 
 - One repository or run GitHub failed to answer for stopped the whole workflows or runs job;
   the others are now read, and a run whose jobs keep failing is given up on after three tries.
+- A new repository taking a deleted or renamed one's name stopped the repos job for good.
+- A threshold left empty or set huge in the settings stopped every rule; numbers are now kept
+  between 1 and 100,000.
+- The collector-health rule counted from the last success, so a job that never succeeded never
+  raised it and one failure of the hourly job did; it counts from the first failure.
+- A repository's last Dependabot close was forgotten once it fell out of the search, raising a
+  false pause warning; the latest known date is kept.
+- The CI page failed around the hour after midnight for 30 days after a clock change.
+- Sending a notification held the database locked, so writes in the interface could fail while
+  it was slow.
+- A frequent schedule (every few minutes) read as overdue between two reads of the runs.
+- A run seen unfinished could stay so for good once newer runs moved the read window past it.
+- A snoozed finding that grew more severe stayed hidden.
+- The remembered answers for conditional reads grew without limit; a remembered list kept its
+  next page; a timeout or a moved repository failed differently from other errors.
+- The Repositories page's tiles counted archived repositories.
 
 ## 0.3.0 — 2026-12-07
 

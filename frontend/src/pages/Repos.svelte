@@ -60,15 +60,17 @@
   let search = $state("");
   let sort = $state<Sort>("name");
 
-  /** The repositories the page counts: forks left out while hidden, unless forks are asked for. */
+  /** The repositories the page lists: forks left out while hidden, unless forks are asked for. */
   const visible = $derived(
     repos ? (preferences.hideForks && filter !== "forks" ? repos.filter((repo) => !repo.fork) : repos) : null,
   );
   const shown = $derived(visible ? narrow(visible, filter, search, sort) : []);
-  const failing = $derived(visible?.filter(matches.failing).length ?? 0);
-  const paused = $derived(visible?.filter((repo) => daysUntil(repo.alerts_pause_at, now()) < 0).length ?? 0);
+  /** The repositories the tiles count: as listed, archived ones left out as the rules do. */
+  const counted = $derived(visible?.filter((repo) => !repo.archived) ?? []);
+  const failing = $derived(counted.filter(matches.failing).length);
+  const paused = $derived(counted.filter((repo) => daysUntil(repo.alerts_pause_at, now()) < 0).length);
   const openPulls = $derived(
-    visible?.reduce((sum, repo) => sum + repo.pulls.dependabot + repo.pulls.mine + repo.pulls.others, 0) ?? 0,
+    counted.reduce((sum, repo) => sum + repo.pulls.dependabot + repo.pulls.mine + repo.pulls.others, 0),
   );
 
   const filters: [Filter, () => string][] = [

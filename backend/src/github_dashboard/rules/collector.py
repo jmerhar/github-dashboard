@@ -15,7 +15,9 @@ UNWATCHED = {"snapshot"}
 def health(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     """Urgent findings about the collector itself.
 
-    - a needed job that has failed and not succeeded for ``stale_minutes``;
+    - a needed job that has kept failing, without a success, for ``stale_minutes`` since its
+      first failure, so a job that never succeeded counts as much as one that stopped, and one
+      failure of an hourly job is not enough;
     - a rate limit with nothing left before its reset;
     - a token that expires within ``token_days``.
     """
@@ -24,7 +26,7 @@ def health(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     for name, job in sorted(ctx.jobs.items()):
         if name in UNWATCHED or name not in ctx.needed_jobs or not job.failures:
             continue
-        since = job.last_success_at or job.last_started_at
+        since = job.failing_since or job.last_error_at
         if since is None or ctx.now - since >= stale:
             found.append(
                 Finding(

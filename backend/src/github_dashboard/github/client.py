@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -24,6 +25,9 @@ API_VERSION = "2022-11-28"
 TIMEOUT_SECONDS = 30.0
 #: The most items a REST list returns per page.
 PAGE_SIZE = 100
+#: The answers remembered for conditional reads, the least recently used dropped first; enough
+#: for every list the collector polls, while lists read once (a run's jobs) age out.
+CACHE_SIZE = 2000
 _NEXT_LINK = re.compile(r'<([^>]+)>;\s*rel="next"')
 
 
@@ -69,7 +73,8 @@ class GitHub:
         self._http = http
         self._token = token
         self._root = api_url.rstrip("/")
-        self._etags: dict[str, tuple[str, Any]] = {}
+        #: Each URL's ETag, body and Link header, the Link kept so a 304 still pages on.
+        self._etags: OrderedDict[str, tuple[str, Any, str]] = OrderedDict()
         #: The latest rate limit seen for each resource.
         self.rate: dict[str, RateLimit] = {}
         #: When the token expires, from the header GitHub sends with each answer; None for a
@@ -96,9 +101,20 @@ class GitHub:
         headers = self._headers(accept)
         if etag:
             headers["If-None-Match"] = etag
-        response = await self._http.request(
-            method, self._url(path), headers=headers, timeout=TIMEOUT_SECONDS, **kwargs
-        )
+        try:
+            response = await self._http.request(
+                method,
+                self._url(path),
+                headers=headers,
+                timeout=TIMEOUT_SECONDS,
+                follow_redirects=True,
+                **kwargs,
+            )
+        except httpx2.HTTPError as error:
+            # A timeout or a dropped connection, reported like any other failed request.
+            raise GitHubError(
+                0, str(error) or type(error).__name__, httpx2.URL(self._url(path)).path
+            ) from error
         self._note(response)
         if response.status_code >= 400:
             raise _error(response, response.request.url.path)
@@ -125,18 +141,23 @@ class GitHub:
         accept: str = "application/vnd.github+json",
     ) -> Any:
         """One REST resource, decoded from JSON; the remembered answer when unchanged."""
-        _, body = await self._conditional(self._with(path, params or {}), accept)
+        body, _ = await self._conditional(self._with(path, params or {}), accept)
         return body
 
-    async def _conditional(self, url: str, accept: str) -> tuple[httpx2.Response, Any]:
-        """GET ``url`` with its remembered ETag; the answer and its body, remembered if new."""
+    async def _conditional(self, url: str, accept: str) -> tuple[Any, str]:
+        """GET ``url`` with its remembered ETag; its body and Link header, remembered if new."""
         cached = self._etags.get(url)
         response = await self._send("GET", url, accept=accept, etag=cached[0] if cached else None)
         if response.status_code == 304 and cached:
-            return response, cached[1]
+            self._etags.move_to_end(url)
+            return cached[1], cached[2]
         body = response.json() if response.content else None
-        self._etags[url] = (response.headers.get("etag", ""), body)
-        return response, body
+        link = response.headers.get("link", "")
+        self._etags[url] = (response.headers.get("etag", ""), body, link)
+        self._etags.move_to_end(url)
+        while len(self._etags) > CACHE_SIZE:
+            self._etags.popitem(last=False)
+        return body, link
 
     async def paginate(
         self, path: str, params: dict[str, Any] | None = None, *, key: str | None = None
@@ -148,9 +169,9 @@ class GitHub:
         items: list[Any] = []
         url: str | None = self._with(path, {"per_page": PAGE_SIZE, **(params or {})})
         while url:
-            response, body = await self._conditional(url, "application/vnd.github+json")
+            body, link = await self._conditional(url, "application/vnd.github+json")
             items.extend(body[key] if key else body)
-            match = _NEXT_LINK.search(response.headers.get("link", ""))
+            match = _NEXT_LINK.search(link)
             url = match.group(1) if match else None
         return items
 
@@ -200,10 +221,13 @@ def _error(response: httpx2.Response, path: str) -> GitHubError:
 
 
 def _parse_expiry(value: str) -> datetime | None:
-    """The token's expiry from ``2027-01-31 12:00:00 UTC`` (GitHub's format), or None if unread."""
+    """The token's expiry from GitHub's header, such as ``2027-01-31 12:00:00 UTC`` or with a
+    numeric offset (``+0100``), or None when it reads as neither."""
+    text = value.strip()
+    if text.endswith(" UTC"):
+        text = text.removesuffix(" UTC") + " +0000"
     try:
-        parsed = datetime.strptime(value.removesuffix(" UTC"), "%Y-%m-%d %H:%M:%S")
-        return parsed.replace(tzinfo=UTC)
+        return datetime.strptime(text, "%Y-%m-%d %H:%M:%S %z").astimezone(UTC)
     except ValueError:
         logger.warning("unreadable token expiration header: %r", value)
         return None

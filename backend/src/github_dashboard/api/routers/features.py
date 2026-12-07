@@ -8,6 +8,10 @@ from ..deps import DbDep, get_session
 from ..schemas import FeatureIn, FeatureOut
 
 # Every route needs a login.
+#: The largest a numeric threshold may be: every one counts days, minutes, runs or percent, for
+#: which more is meaningless and far more would overflow the date arithmetic.
+MAX_NUMBER = 100_000
+
 router = APIRouter(prefix="/features", tags=["features"], dependencies=[Depends(get_session)])
 
 
@@ -22,8 +26,8 @@ async def update_feature(key: str, body: FeatureIn, db: DbDep) -> FeatureOut:
     """Switch a feature on or off and set its thresholds.
 
     Only what differs from the defaults is stored, so a default changed in a later release
-    reaches every feature left at it. A threshold the feature does not have, or of another type
-    than its default, is refused with 422.
+    reaches every feature left at it. A threshold the feature does not have, of another type
+    than its default, or a number outside 1 to 100,000, is refused with 422.
     """
     feature = features.BY_KEY.get(key)
     if feature is None:
@@ -31,6 +35,8 @@ async def update_feature(key: str, body: FeatureIn, db: DbDep) -> FeatureOut:
     for name, value in body.params.items():
         default = feature.params.get(name)
         if default is None or type(value) is not type(default):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid")
+        if isinstance(value, int) and not isinstance(value, bool) and not 1 <= value <= MAX_NUMBER:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid")
     override: dict = {}
     if body.enabled != feature.default:

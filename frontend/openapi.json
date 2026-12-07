@@ -1934,7 +1934,7 @@
     },
     "/api/features/{key}": {
       "put": {
-        "description": "Switch a feature on or off and set its thresholds.\n\nOnly what differs from the defaults is stored, so a default changed in a later release\nreaches every feature left at it. A threshold the feature does not have, or of another type\nthan its default, is refused with 422.",
+        "description": "Switch a feature on or off and set its thresholds.\n\nOnly what differs from the defaults is stored, so a default changed in a later release\nreaches every feature left at it. A threshold the feature does not have, of another type\nthan its default, or a number outside 1 to 100,000, is refused with 422.",
         "operationId": "update_feature_api_features__key__put",
         "parameters": [
           {

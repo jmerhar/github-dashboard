@@ -83,13 +83,22 @@
     }
   }
 
-  /** Save a threshold, typed like its default: a whole number, a yes or no, or text. */
+  /** The largest a number threshold may be, as the API allows. */
+  const MAX_NUMBER = 100_000;
+
+  /**
+   * Save a threshold, typed like its default: a whole number from 1 to 100,000, a yes or no, or
+   * text. A number left empty or out of range is refused rather than saved as 0.
+   */
   function setParam(feature: Feature, name: string, raw: string | boolean): void {
     const kind = typeof feature.defaults[name];
     let value: string | number | boolean = raw;
     if (kind === "number") {
-      value = Number(raw);
-      if (!Number.isInteger(value) || value < 0) return;
+      value = String(raw).trim() === "" ? NaN : Number(raw);
+      if (!Number.isInteger(value) || value < 1 || value > MAX_NUMBER) {
+        error = m.error_invalid();
+        return;
+      }
     } else if (kind === "string") {
       value = String(raw).trim();
     }
@@ -205,7 +214,8 @@
                   {word(`param_${name}`, name)}
                   <input
                     type={typeof value === "number" ? "number" : "text"}
-                    min={typeof value === "number" ? 0 : undefined}
+                    min={typeof value === "number" ? 1 : undefined}
+                    max={typeof value === "number" ? MAX_NUMBER : undefined}
                     class={typeof value === "string" ? "text" : undefined}
                     {value}
                     onchange={(event) => setParam(feature, name, event.currentTarget.value)}

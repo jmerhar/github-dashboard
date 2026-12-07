@@ -34,8 +34,10 @@ describe("Repos", () => {
     render(Repos, { api: fakeApi({ "GET /repos": REPOS }).api, now: () => NOW });
 
     const stats = await screen.findByRole("list", { name: "At a glance" });
-    expect(stats).toHaveTextContent("4repositories 1failing CI 4open pull requests 1alerts paused");
+    // gamma is archived: listed, but left out of the failing, paused and pull request counts.
+    expect(stats).toHaveTextContent("4repositories 1failing CI 4open pull requests 0alerts paused");
     expect(within(stats).getByText("failing CI").closest("li")).toHaveClass("alarm");
+    expect(within(stats).getByText("alerts paused").closest("li")).not.toHaveClass("alarm");
     expect(names()).toEqual(["alpha", "beta", "delta", "gamma"]);
     const [alpha, beta, delta, gamma] = rows() as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
     expect(within(alpha).getByText("passing")).toHaveClass("pass");

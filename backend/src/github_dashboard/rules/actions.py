@@ -16,6 +16,8 @@ from . import Context, Finding
 #: A schedule whose expected runs reach further back than the runs kept on first sight is not
 #: judged: its runs may simply not have been read.
 JUDGED_WINDOW = timedelta(days=28)
+#: How long after its time a scheduled run may start and be read before it counts as missed.
+SCHEDULE_GRACE = timedelta(hours=1)
 #: The least slowdown worth a finding, however large the percentage.
 MIN_SLOWDOWN = 60
 
@@ -57,14 +59,13 @@ def disabled(ctx: Context, params: dict[str, Any]) -> list[Finding]:
 
 
 def _expected(crons: list[str], now: datetime) -> datetime | None:
-    """The latest moment by which a scheduled run should have happened: the second most recent
-    time any of the crons fired, which leaves a full interval for GitHub's delays."""
+    """The latest moment by which a scheduled run should have happened and been read: the most
+    recent time any of the crons fired before ``SCHEDULE_GRACE`` ago, which leaves room for
+    GitHub starting scheduled runs late and for the runs being read only every few minutes."""
     due = []
     for expression in crons:
         try:
-            fires = CronSim(expression, now, reverse=True)
-            next(fires)
-            due.append(next(fires))
+            due.append(next(CronSim(expression, now - SCHEDULE_GRACE, reverse=True)))
         except CronSimError, StopIteration:
             continue
     return max(due) if due else None
@@ -140,7 +141,7 @@ def slower(ctx: Context, params: dict[str, Any]) -> list[Finding]:
             continue
         recent = [run.duration for run in runs if run.created_at >= recent_from]
         baseline = [run.duration for run in runs if run.created_at < recent_from]
-        if min(len(recent), len(baseline)) < params["min_runs"]:
+        if min(len(recent), len(baseline)) < max(params["min_runs"], 1):
             continue
         now_takes, used_to = median(recent), median(baseline)
         if now_takes - used_to < MIN_SLOWDOWN or now_takes <= used_to * (

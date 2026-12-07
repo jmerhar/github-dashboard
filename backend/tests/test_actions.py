@@ -339,7 +339,7 @@ class TestOverdue:
     def test_a_run_since_it_was_last_due_or_a_late_first_fire_is_fine(self) -> None:
         repo = make_repo()
         daily = flow(repo, crons=["0 6 * * *"])
-        on_time = [run(datetime(2026, 12, 6, 6, 40, tzinfo=UTC), event="schedule")]
+        on_time = [run(datetime(2026, 12, 7, 6, 40, tzinfo=UTC), event="schedule")]
         assert rules.overdue(ctx(workflows=[daily], runs=on_time), self.P) == []
         pushes = [run(datetime(2026, 12, 7, 6, 40, tzinfo=UTC), event="push")]
         never = rules.overdue(ctx(workflows=[daily], runs=pushes), self.P)
@@ -348,7 +348,7 @@ class TestOverdue:
     def test_new_inactive_unscheduled_far_and_broken_schedules_are_not_judged(self) -> None:
         repo = make_repo()
         items = [
-            flow(repo, 1, crons=["0 6 * * *"], created=NOW - timedelta(hours=10)),
+            flow(repo, 1, crons=["0 6 * * *"], created=NOW - timedelta(hours=5)),
             flow(repo, 2, crons=["0 6 * * *"], state="disabled_manually"),
             flow(repo, 3),
             flow(repo, 4, crons=["0 0 1 1 *"]),
@@ -357,16 +357,23 @@ class TestOverdue:
         ]
         assert rules.overdue(ctx(workflows=items), self.P) == []
 
+    def test_a_frequent_schedule_is_judged_an_hour_back(self) -> None:
+        every_five = flow(make_repo(), crons=["*/5 * * * *"])
+        recent = [run(NOW - timedelta(minutes=9), event="schedule")]
+        assert rules.overdue(ctx(workflows=[every_five], runs=recent), self.P) == []
+        stopped = [run(NOW - timedelta(minutes=70), event="schedule")]
+        assert len(rules.overdue(ctx(workflows=[every_five], runs=stopped), self.P)) == 1
+
     def test_a_run_exactly_when_due_counts(self) -> None:
         daily = flow(make_repo(), crons=["0 6 * * *"])
-        exactly = [run(datetime(2026, 12, 6, 6, tzinfo=UTC), event="schedule")]
+        exactly = [run(datetime(2026, 12, 7, 6, tzinfo=UTC), event="schedule")]
         assert rules.overdue(ctx(workflows=[daily], runs=exactly), self.P) == []
 
     def test_the_latest_scheduled_run_counts(self) -> None:
         repo = make_repo()
         daily = flow(repo, crons=["0 6 * * *"])
         ran = [
-            run(datetime(2026, 12, 6, 7, tzinfo=UTC), event="schedule"),
+            run(datetime(2026, 12, 7, 7, tzinfo=UTC), event="schedule"),
             run(datetime(2026, 11, 1, tzinfo=UTC), event="schedule"),
         ]
         assert rules.overdue(ctx(workflows=[daily], runs=ran), self.P) == []

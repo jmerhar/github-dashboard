@@ -152,6 +152,10 @@ async def sync_runs(
             continue
         async with session_scope(sessionmaker) as db:
             await store_runs(db, repo_id, runs)
+        try:
+            await _reread_unfinished(github, sessionmaker, owner, repo_id, name, since, now)
+        except GitHubError as error:
+            failures.append(f"{name}: {error}")
     job_failures = await read_jobs(github, sessionmaker, owner)
     async with session_scope(sessionmaker) as db:
         await db.execute(delete(WorkflowRun).where(WorkflowRun.created_at < now - KEPT))
@@ -185,6 +189,39 @@ async def store_runs(db: AsyncSession, repo_id: int, runs: list[dict[str, Any]])
         completed = run["status"] == "completed" and row.started_at is not None
         row.duration = int((row.updated_at - row.started_at).total_seconds()) if completed else None
         db.add(row)
+
+
+async def _reread_unfinished(
+    github: GitHub,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    owner: str,
+    repo_id: int,
+    name: str,
+    since: datetime,
+    now: datetime,
+) -> None:
+    """Read again, one by one, the runs stored unfinished that are older than the window the
+    list was read for, so a run left queued or running when last seen does not stay so for good.
+    A run GitHub no longer has is dropped; one past the half year kept is left to be dropped."""
+    async with sessionmaker() as db:
+        rows = await db.execute(
+            select(WorkflowRun.github_id).where(
+                WorkflowRun.repo_id == repo_id,
+                WorkflowRun.status != "completed",
+                WorkflowRun.created_at < since,
+                WorkflowRun.created_at >= now - KEPT,
+            )
+        )
+        stale = list(rows.scalars())
+    for github_id in stale:
+        try:
+            run = await github.get(f"/repos/{owner}/{name}/actions/runs/{github_id}")
+        except NotFound:
+            async with session_scope(sessionmaker) as db:
+                await db.execute(delete(WorkflowRun).where(WorkflowRun.github_id == github_id))
+            continue
+        async with session_scope(sessionmaker) as db:
+            await store_runs(db, repo_id, [run])
 
 
 def runner(labels: list[str]) -> str:

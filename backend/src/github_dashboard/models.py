@@ -157,8 +157,9 @@ class SyncState(Base):
     last_success_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     last_error_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: Failures since the last success.
+    #: Failures since the last success, and when the first of them happened.
     failures: Mapped[int] = mapped_column(Integer, default=0)
+    failing_since: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
 class Workflow(Base):

@@ -126,10 +126,11 @@ async def ci(db: DbDep, services: ServicesDep) -> CiOut:
         key=lambda job: (-job.p50, job.repo, job.workflow, job.job),
     )[:10]
 
-    # Every calendar day the 30-day window touches, which is 31 of them.
+    # Every local calendar day the 30-day window touches, counted in dates rather than in
+    # 24-hour steps, which skip or repeat a date where the clocks change.
+    first, today = (now - WINDOW).astimezone(zone).date(), now.astimezone(zone).date()
     days: dict[str, list[WorkflowRun]] = {
-        (now - timedelta(days=back)).astimezone(zone).date().isoformat(): []
-        for back in range(30, -1, -1)
+        (first + timedelta(days=step)).isoformat(): [] for step in range((today - first).days + 1)
     }
     for run in runs:
         days[run.created_at.astimezone(zone).date().isoformat()].append(run)

@@ -73,13 +73,14 @@ class TestRecord:
 class TestUrgent:
     async def test_new_urgent_findings_go_out_once(self, app, sender) -> None:
         await recorded(app, [found("u1", "urgent", repo="app", url="https://x.test/1"), found("w")])
-        async with session_scope(app.state.services.sessionmaker) as db:
-            sent = await notifications.send_urgent(db, sender, "ntfy://t", NOW, "https://dash.test")
+        sessions = app.state.services.sessionmaker
+        sent = await notifications.send_urgent(
+            sessions, sender, "ntfy://t", NOW, "https://dash.test"
+        )
         assert sent == 1
         assert sender.sent[0].title == "GitHub Dashboard: app: title u1"
         assert sender.sent[0].body == "- app: title u1\n  https://x.test/1\n\nhttps://dash.test"
-        async with session_scope(app.state.services.sessionmaker) as db:
-            assert await notifications.send_urgent(db, sender, "ntfy://t", NOW, None) == 0
+        assert await notifications.send_urgent(sessions, sender, "ntfy://t", NOW, None) == 0
         assert len(sender.sent) == 1
 
     async def test_several_go_out_in_one_message_and_muted_ones_wait(self, app, sender) -> None:
@@ -87,20 +88,19 @@ class TestUrgent:
         async with session_scope(app.state.services.sessionmaker) as db:
             snoozed = (await db.execute(select(Finding).where(Finding.key == "u3"))).scalar_one()
             snoozed.snoozed_until = NOW + timedelta(days=1)
-        async with session_scope(app.state.services.sessionmaker) as db:
-            assert await notifications.send_urgent(db, sender, "ntfy://t", NOW, None) == 2
+        sessions = app.state.services.sessionmaker
+        assert await notifications.send_urgent(sessions, sender, "ntfy://t", NOW, None) == 2
         assert sender.sent[0].title == "GitHub Dashboard: 2 urgent findings"
         assert sender.sent[0].body == "- title u1\n- title u2"
 
     async def test_a_failed_send_is_tried_again(self, app, sender, caplog) -> None:
         await recorded(app, [found("u", "urgent")])
         sender.accept = False
-        async with session_scope(app.state.services.sessionmaker) as db:
-            assert await notifications.send_urgent(db, sender, "ntfy://t", NOW, None) == 0
+        sessions = app.state.services.sessionmaker
+        assert await notifications.send_urgent(sessions, sender, "ntfy://t", NOW, None) == 0
         assert "could not be sent" in caplog.text
         sender.accept = True
-        async with session_scope(app.state.services.sessionmaker) as db:
-            assert await notifications.send_urgent(db, sender, "ntfy://t", NOW, None) == 1
+        assert await notifications.send_urgent(sessions, sender, "ntfy://t", NOW, None) == 1
 
 
 class TestDigest:
@@ -129,12 +129,11 @@ class TestDigest:
         await recorded(app, [found("gone")], NOW - timedelta(days=2))
         await recorded(app, [found("old", "warn"), found("gone")], NOW - timedelta(hours=30))
         await recorded(app, [found("old", "warn"), found("u", "urgent"), found("i", "info")])
-        async with session_scope(app.state.services.sessionmaker) as db:
+        async with app.state.services.sessionmaker() as db:
             since = NOW - timedelta(days=1)
-            assert await notifications.digest(db, sender, "ntfy://t", NOW, since, False, None)
-        message = sender.sent[0]
-        assert message.title == "GitHub Dashboard: 1 urgent, 1 warnings, 1 for information"
-        assert message.body.split("\n\n") == [
+            title, body = await notifications.digest_message(db, NOW, since, False, None)
+        assert title == "GitHub Dashboard: 1 urgent, 1 warnings, 1 for information"
+        assert body.split("\n\n") == [
             "Urgent:\n- title u",
             "Warnings:\n- title old",
             "For information:\n- title i",
@@ -142,13 +141,12 @@ class TestDigest:
             "Resolved:\n- title gone",
         ]
 
-    async def test_a_quiet_day_sends_nothing_unless_always(self, app, sender) -> None:
-        async with session_scope(app.state.services.sessionmaker) as db:
-            assert await notifications.digest(db, sender, "ntfy://t", NOW, None, False, None)
-            assert sender.sent == []
-            await notifications.digest(db, sender, "ntfy://t", NOW, None, True, "https://d.test")
-        assert sender.sent[0].title == "GitHub Dashboard: all clear"
-        assert sender.sent[0].body == "Nothing needs attention.\n\nhttps://d.test"
+    async def test_a_quiet_day_sends_nothing_unless_always(self, app) -> None:
+        async with app.state.services.sessionmaker() as db:
+            assert await notifications.digest_message(db, NOW, None, False, None) is None
+            title, body = await notifications.digest_message(db, NOW, None, True, "https://d.test")
+        assert title == "GitHub Dashboard: all clear"
+        assert body == "Nothing needs attention.\n\nhttps://d.test"
 
 
 async def run(app, *jobs) -> list[bool]:

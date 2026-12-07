@@ -26,13 +26,18 @@ async def test_a_success_is_recorded_and_clears_the_failures(app, github: FakeGi
     assert not await collector.run("repos")
     failed = await state(app, "repos")
     assert (failed.failures, failed.last_success_at) == (1, None)
+    assert failed.failing_since == failed.last_error_at
+    github.graphql.insert(0, reply(200, {"data": {"repositoryOwner": None}}))
+    assert not await collector.run("repos")
+    again = await state(app, "repos")
+    assert (again.failures, again.failing_since) == (2, failed.failing_since)
     assert "no GitHub account or organisation named 'octo'" in failed.last_error
 
     assert await collector.run("repos")
     recovered = await state(app, "repos")
-    assert recovered.failures == 0
+    assert (recovered.failures, recovered.failing_since) == (0, None)
     assert recovered.last_success_at is not None
-    assert recovered.last_error_at == failed.last_error_at
+    assert recovered.last_error_at == again.last_error_at
 
 
 async def test_an_error_without_a_message_is_named_by_its_type(app, monkeypatch) -> None:

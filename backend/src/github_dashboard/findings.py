@@ -3,7 +3,8 @@
 A finding stays one row from when it is first seen until a round no longer raises it, so
 "first seen" means what it says, an urgent finding is notified once, and snoozing or
 acknowledging it lasts as long as the problem does. A finding that grows more severe loses its
-acknowledgement and is notified again; one that comes back after resolving starts a new row.
+acknowledgement or snooze and is notified again; one that comes back after resolving starts a
+new row.
 """
 
 from __future__ import annotations
@@ -82,6 +83,7 @@ async def record(db: AsyncSession, found: list[Found], now: datetime) -> Round:
             changes.opened.append(row)
         elif _rank(item.severity) < _rank(row.severity):
             row.acknowledged_at = None
+            row.snoozed_until = None
             row.notified_at = None
             changes.escalated.append(row)
         row.rule, row.repo, row.severity = item.rule, item.repo, item.severity

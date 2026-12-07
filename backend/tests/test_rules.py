@@ -104,40 +104,43 @@ class TestCollector:
     P = params("rule.collector")
 
     def job(self, name="repos", **fields) -> dict:
-        values = {
-            "job": name,
-            "failures": 0,
-            "last_success_at": ago(minutes=5),
-            "last_started_at": None,
-        }
+        values = {"job": name, "failures": 0, "last_success_at": ago(minutes=5)}
         values.update(fields)
         return {name: SyncState(**values)}
 
-    def test_a_job_failing_for_an_hour_is_urgent(self) -> None:
-        jobs = self.job(failures=4, last_success_at=ago(minutes=61), last_error="boom")
+    def test_a_job_failing_for_an_hour_since_its_first_failure_is_urgent(self) -> None:
+        jobs = self.job(failures=4, failing_since=ago(minutes=61), last_error="boom")
         found = collector.health(ctx(jobs=jobs), self.P)
         assert keys(found) == ["collector:job:repos"]
         assert found[0].detail == "4 failures in a row; the last: boom"
 
+    def test_a_job_that_never_succeeded_counts_from_its_first_failure(self) -> None:
+        never = self.job(failures=3, last_success_at=None, failing_since=ago(minutes=90))
+        assert keys(collector.health(ctx(jobs=never), self.P)) == ["collector:job:repos"]
+        unstamped = self.job(failures=1, failing_since=None, last_error_at=ago(minutes=60))
+        assert keys(collector.health(ctx(jobs=unstamped), self.P)) == ["collector:job:repos"]
+        blank = self.job(failures=1, failing_since=None, last_error_at=None)
+        assert keys(collector.health(ctx(jobs=blank), self.P)) == ["collector:job:repos"]
+
+    def test_one_failure_of_an_hourly_job_is_not_enough(self) -> None:
+        jobs = self.job(
+            "workflows", failures=1, last_success_at=ago(minutes=61), failing_since=ago(minutes=1)
+        )
+        assert collector.health(ctx(jobs=jobs, needed_jobs={"workflows"}), self.P) == []
+
     def test_the_threshold_counts_from_its_exact_minute(self) -> None:
-        at = self.job(failures=1, last_success_at=ago(minutes=60))
-        before = self.job(failures=1, last_success_at=ago(minutes=59))
+        at = self.job(failures=1, failing_since=ago(minutes=60))
+        before = self.job(failures=1, failing_since=ago(minutes=59))
         assert keys(collector.health(ctx(jobs=at), self.P)) == ["collector:job:repos"]
         assert collector.health(ctx(jobs=before), self.P) == []
-
-    def test_a_job_that_never_succeeded_counts_from_its_first_start(self) -> None:
-        jobs = self.job(failures=1, last_success_at=None, last_started_at=ago(minutes=90))
-        assert keys(collector.health(ctx(jobs=jobs), self.P)) == ["collector:job:repos"]
-        never = self.job(failures=1, last_success_at=None, last_started_at=None)
-        assert keys(collector.health(ctx(jobs=never), self.P)) == ["collector:job:repos"]
 
     @pytest.mark.parametrize(
         "jobs",
         [
-            {"repos": SyncState(job="repos", failures=2, last_success_at=ago(minutes=30))},
+            {"repos": SyncState(job="repos", failures=2, failing_since=ago(minutes=30))},
             {"repos": SyncState(job="repos", failures=0, last_success_at=ago(days=3))},
-            {"snapshot": SyncState(job="snapshot", failures=9, last_success_at=ago(days=3))},
-            {"other": SyncState(job="other", failures=9, last_success_at=ago(days=3))},
+            {"snapshot": SyncState(job="snapshot", failures=9, failing_since=ago(days=3))},
+            {"other": SyncState(job="other", failures=9, failing_since=ago(days=3))},
         ],
     )
     def test_recent_healthy_unwatched_and_unneeded_jobs_are_left_alone(self, jobs) -> None:

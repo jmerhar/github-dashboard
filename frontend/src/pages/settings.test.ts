@@ -86,9 +86,11 @@ describe("Settings", () => {
     expect(screen.getByText("Saved.")).toBeInTheDocument();
 
     const days = screen.getByLabelText("After (days)");
-    await fireEvent.change(days, { target: { value: "-1" } });
-    await fireEvent.change(days, { target: { value: "2.5" } });
+    for (const bad of ["-1", "0", "2.5", "", "100001"]) {
+      await fireEvent.change(days, { target: { value: bad } });
+    }
     expect(calls.filter((call) => call.method === "PUT")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Some of that is not valid.");
     await fireEvent.change(days, { target: { value: "14" } });
     await waitFor(() => expect(calls.at(-1)!.body).toEqual({ enabled: true, params: { days: 14 } }));
   });

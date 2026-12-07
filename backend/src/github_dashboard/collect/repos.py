@@ -113,24 +113,33 @@ async def store(
     """Make the stored repositories and pull requests match ``nodes``.
 
     Repositories are matched by GitHub's id, so a rename keeps its history; one no longer listed
-    (deleted, transferred) is removed with its pull requests.
+    (deleted, transferred) is removed with its pull requests first, and the names of those kept
+    are set aside before any is written, so a new repository may take a deleted or renamed one's
+    name. A Dependabot close date is only ever moved later: one that fell out of the search's
+    hundred is still the latest known.
     """
     existing = {repo.github_id: repo for repo in (await db.execute(select(Repo))).scalars()}
+    listed = {node["databaseId"] for node in nodes}
+    for github_id, repo in list(existing.items()):
+        if github_id not in listed:
+            await db.delete(repo)
+            del existing[github_id]
+    for repo in existing.values():
+        # GitHub allows no "~" in a repository's name, so this cannot clash with a real one.
+        repo.name = f"~{repo.github_id}"
+    await db.flush()
     now = utcnow()
-    seen = set()
     for node in nodes:
-        seen.add(node["databaseId"])
         repo = existing.get(node["databaseId"]) or Repo(github_id=node["databaseId"])
+        known = repo.dependabot_closed_at
         _fill(repo, node)
-        repo.dependabot_closed_at = dependabot_closed.get(node["name"])
+        fetched = dependabot_closed.get(node["name"])
+        repo.dependabot_closed_at = max(filter(None, (known, fetched)), default=None)
         repo.synced_at = now
         db.add(repo)
         await db.flush()
         await db.execute(delete(PullRequest).where(PullRequest.repo_id == repo.id))
         db.add_all(_pull(repo.id, pull) for pull in node["pullRequests"]["nodes"])
-    gone = [repo for github_id, repo in existing.items() if github_id not in seen]
-    for repo in gone:
-        await db.delete(repo)
 
 
 def _fill(repo: Repo, node: dict[str, Any]) -> None:

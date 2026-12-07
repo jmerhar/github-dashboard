@@ -329,8 +329,8 @@ export interface paths {
          * @description Switch a feature on or off and set its thresholds.
          *
          *     Only what differs from the defaults is stored, so a default changed in a later release
-         *     reaches every feature left at it. A threshold the feature does not have, or of another type
-         *     than its default, is refused with 422.
+         *     reaches every feature left at it. A threshold the feature does not have, of another type
+         *     than its default, or a number outside 1 to 100,000, is refused with 422.
          */
         put: operations["update_feature_api_features__key__put"];
         post?: never;

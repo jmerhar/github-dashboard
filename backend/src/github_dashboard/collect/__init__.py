@@ -128,6 +128,8 @@ class Collector:
                 assert state is not None
                 state.last_error_at = self.now()
                 state.last_error = str(error) or type(error).__name__
+                if not state.failures:
+                    state.failing_since = state.last_error_at
                 state.failures += 1
             return False
         async with session_scope(self.sessionmaker) as db:
@@ -135,6 +137,7 @@ class Collector:
             assert state is not None
             state.last_success_at = self.now()
             state.failures = 0
+            state.failing_since = None
         return True
 
     async def _repos(self) -> None:
@@ -160,15 +163,17 @@ class Collector:
             states = await features.load(db)
             ctx = await findings.context(db, now, self.settings.github_owner or "", self.github)
             await findings.record(db, findings.evaluate(ctx, states), now)
-            url = self.settings.notify_url
-            if url and self.sender and states["notify.urgent"].enabled:
-                await notifications.send_urgent(db, self.sender, url, now, self.settings.public_url)
+        url = self.settings.notify_url
+        if url and self.sender and states["notify.urgent"].enabled:
+            await notifications.send_urgent(
+                self.sessionmaker, self.sender, url, now, self.settings.public_url
+            )
 
     async def _digest(self) -> None:
         """Send today's digest once its time has passed."""
         url = self.settings.notify_url
         now = self.now()
-        async with session_scope(self.sessionmaker) as db:
+        async with self.sessionmaker() as db:
             state = (await features.load(db))["notify.digest"]
             if not (url and self.sender and state.enabled):
                 return
@@ -177,11 +182,14 @@ class Collector:
             local = now.astimezone(self.settings.zone)
             if not notifications.digest_due(local, state.params["time"], last, self.settings.zone):
                 return
-            ok = await notifications.digest(
-                db, self.sender, url, now, last, state.params["always"], self.settings.public_url
+            message = await notifications.digest_message(
+                db, now, last, state.params["always"], self.settings.public_url
             )
-            if not ok:
-                raise RuntimeError("the digest could not be sent")
+        # Sent with the database released, so a slow service never holds it locked.
+        if message is not None and not await self.sender.send([url], *message):
+            raise RuntimeError("the digest could not be sent")
+        async with session_scope(self.sessionmaker) as db:
+            sent = await db.get(SyncState, "digest_sent")
             if sent is None:
                 sent = SyncState(job="digest_sent", failures=0)
                 db.add(sent)
