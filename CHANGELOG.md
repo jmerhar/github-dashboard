@@ -7,6 +7,11 @@
 - A "Hide forks" switch on the Attention, Repositories, Pull requests and CI pages, remembered
   on each browser.
 
+### Fixed
+
+- One repository or run GitHub failed to answer for stopped the whole workflows or runs job;
+  the others are now read, and a run whose jobs keep failing is given up on after three tries.
+
 ## 0.3.0 — 2026-12-07
 
 ### Added

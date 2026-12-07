@@ -540,3 +540,81 @@ class TestCiPage:
         assert percentile([5, 1, 3], 0.5) == 3
         assert percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.95) == 10
         assert success([WorkflowRun(status="completed", conclusion="skipped")]) is None
+
+
+class TestFailures:
+    async def test_a_failing_repository_does_not_stop_the_others(
+        self, app, github: FakeGitHub
+    ) -> None:
+        github.queue_graphql(repos_page([repo_node("bad"), repo_node("good")]))
+        assert await app.state.services.collector.run("repos")
+        github.on("GET", "/repos/octo/bad/actions/runs", reply(502, {"message": "Server Error"}))
+        github.on(
+            "GET", "/repos/octo/good/actions/runs", reply(200, {"workflow_runs": [run_item(1)]})
+        )
+        github.on("GET", "/repos/octo/good/actions/runs/1/jobs", reply(200, {"jobs": [job_item()]}))
+        github.on(
+            "GET", "/repos/octo/bad/actions/workflows", reply(502, {"message": "Server Error"})
+        )
+        github.on(
+            "GET",
+            "/repos/octo/good/actions/workflows",
+            reply(200, {"workflows": [workflow_item(1)]}),
+        )
+        github.on(
+            "GET",
+            "/repos/octo/good/contents/.github/workflows/ci.yml",
+            reply_text(200, "on: push\n"),
+        )
+        collector = app.state.services.collector
+
+        assert not await collector.run("runs")
+        assert not await collector.run("workflows")
+
+        assert [run.github_id for run in await stored(app, WorkflowRun)] == [1]
+        assert len(await stored(app, WorkflowJob)) == 1
+        assert [flow.github_id for flow in await stored(app, Workflow)] == [1]
+        async with app.state.services.sessionmaker() as db:
+            from github_dashboard.models import SyncState
+
+            state = await db.get(SyncState, "runs")
+        assert state.last_error == (
+            "1 of 2 repositories failed; the first: "
+            "bad: /repos/octo/bad/actions/runs: 502 Server Error"
+        )
+
+    async def test_a_run_whose_jobs_fail_is_retried_then_given_up_on(
+        self, app, github: FakeGitHub, caplog
+    ) -> None:
+        await with_repo(app, github)
+        github.on(
+            "GET",
+            "/repos/octo/app/actions/runs",
+            reply(
+                200,
+                {
+                    "workflow_runs": [
+                        run_item(1, created_at="2026-12-06T09:00:00Z"),
+                        run_item(2),
+                        run_item(3),
+                    ]
+                },
+            ),
+        )
+        github.on(
+            "GET", "/repos/octo/app/actions/runs/1/jobs", reply(502, {"message": "Server Error"})
+        )
+        github.on(
+            "GET", "/repos/octo/app/actions/runs/2/jobs", reply(404, {"message": "Not Found"})
+        )
+        github.on("GET", "/repos/octo/app/actions/runs/3/jobs", reply(200, {"jobs": [job_item()]}))
+        collector = app.state.services.collector
+
+        assert not await collector.run("runs")
+        read = {run.github_id: run.jobs_read for run in await stored(app, WorkflowRun)}
+        assert read == {1: False, 2: True, 3: True}
+        assert not await collector.run("runs")
+        assert await collector.run("runs")
+        assert {run.github_id: run.jobs_read for run in await stored(app, WorkflowRun)}[1] is True
+        assert "giving up on the jobs of app run 1" in caplog.text
+        assert actions._job_read_failures == {}

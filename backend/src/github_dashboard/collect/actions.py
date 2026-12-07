@@ -18,7 +18,7 @@ from jigkit.db import session_scope
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ..github.client import GitHub
+from ..github.client import GitHub, GitHubError, NotFound
 from ..models import Repo, Workflow, WorkflowJob, WorkflowRun, utcnow
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,21 @@ OVERLAP = timedelta(days=2)
 KEPT = timedelta(days=180)
 #: Runs whose jobs are read in one round; the rest wait for the next.
 JOBS_PER_ROUND = 300
+#: Rounds a run's jobs may fail to read before the run is given up on, so one run GitHub keeps
+#: refusing cannot hold up the queue, which is read oldest first.
+JOB_READ_ATTEMPTS = 3
+#: Failed reads of each run's jobs since this process started.
+_job_read_failures: dict[int, int] = {}
+
+
+class PartialFailure(Exception):
+    """Some repositories or runs could not be read; the rest were stored."""
+
+
+def _raise_if_failed(failures: list[str], total: int, what: str) -> None:
+    """End a job that skipped past failures as failed, naming the first."""
+    if failures:
+        raise PartialFailure(f"{len(failures)} of {total} {what} failed; the first: {failures[0]}")
 
 
 def _time(value: str | None) -> datetime | None:
@@ -68,18 +83,28 @@ async def active_repos(sessionmaker: async_sessionmaker[AsyncSession]) -> list[t
 async def sync_workflows(
     github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
 ) -> None:
-    """Store every workflow of every active repository, with its schedule."""
-    for repo_id, name in await active_repos(sessionmaker):
-        listed = await github.paginate(f"/repos/{owner}/{name}/actions/workflows", key="workflows")
-        found = []
-        for item in listed:
-            schedule: list[str] = []
-            if item["path"].startswith(".github/workflows/"):
-                text = await github.text(f"/repos/{owner}/{name}/contents/{item['path']}")
-                schedule = crons(text)
-            found.append((item, schedule))
+    """Store every workflow of every active repository, with its schedule. A repository that
+    cannot be read is skipped and the job ends as failed once the others are stored."""
+    repos = await active_repos(sessionmaker)
+    failures = []
+    for repo_id, name in repos:
+        try:
+            listed = await github.paginate(
+                f"/repos/{owner}/{name}/actions/workflows", key="workflows"
+            )
+            found = []
+            for item in listed:
+                schedule: list[str] = []
+                if item["path"].startswith(".github/workflows/"):
+                    text = await github.text(f"/repos/{owner}/{name}/contents/{item['path']}")
+                    schedule = crons(text)
+                found.append((item, schedule))
+        except GitHubError as error:
+            failures.append(f"{name}: {error}")
+            continue
         async with session_scope(sessionmaker) as db:
             await store_workflows(db, repo_id, found)
+    _raise_if_failed(failures, len(repos), "repositories")
 
 
 async def store_workflows(
@@ -105,24 +130,33 @@ async def sync_runs(
     github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
 ) -> None:
     """Store the recent runs of every active repository, then read the jobs of completed ones,
-    and drop runs older than half a year."""
+    and drop runs older than half a year. A repository or run that cannot be read is skipped,
+    and the job ends as failed once everything else is stored."""
     now = utcnow()
-    for repo_id, name in await active_repos(sessionmaker):
+    repos = await active_repos(sessionmaker)
+    failures = []
+    for repo_id, name in repos:
         async with sessionmaker() as db:
             newest = await db.scalar(
                 select(func.max(WorkflowRun.created_at)).where(WorkflowRun.repo_id == repo_id)
             )
         since = (newest - OVERLAP) if newest else now - FIRST_WINDOW
-        runs = await github.paginate(
-            f"/repos/{owner}/{name}/actions/runs",
-            {"created": f">={since:%Y-%m-%d}"},
-            key="workflow_runs",
-        )
+        try:
+            runs = await github.paginate(
+                f"/repos/{owner}/{name}/actions/runs",
+                {"created": f">={since:%Y-%m-%d}"},
+                key="workflow_runs",
+            )
+        except GitHubError as error:
+            failures.append(f"{name}: {error}")
+            continue
         async with session_scope(sessionmaker) as db:
             await store_runs(db, repo_id, runs)
-    await read_jobs(github, sessionmaker, owner)
+    job_failures = await read_jobs(github, sessionmaker, owner)
     async with session_scope(sessionmaker) as db:
         await db.execute(delete(WorkflowRun).where(WorkflowRun.created_at < now - KEPT))
+    _raise_if_failed(failures, len(repos), "repositories")
+    _raise_if_failed(job_failures, JOBS_PER_ROUND, "job reads")
 
 
 async def store_runs(db: AsyncSession, repo_id: int, runs: list[dict[str, Any]]) -> None:
@@ -176,9 +210,14 @@ def _seconds(start: str | None, end: str | None) -> int | None:
 
 async def read_jobs(
     github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
-) -> None:
+) -> list[str]:
     """Read the jobs of completed runs whose jobs are not read yet, the oldest first, up to a
-    round's worth."""
+    round's worth. Returns the reads that failed.
+
+    A run GitHub no longer has is marked read with no jobs. One that fails
+    ``JOB_READ_ATTEMPTS`` times is given up on the same way, with a warning; until then it is
+    tried again next round, and the others are read meanwhile.
+    """
     async with sessionmaker() as db:
         rows = await db.execute(
             select(WorkflowRun.id, WorkflowRun.github_id, Repo.name)
@@ -188,10 +227,23 @@ async def read_jobs(
             .limit(JOBS_PER_ROUND)
         )
         pending = rows.all()
+    failures = []
     for run_id, github_id, name in pending:
-        jobs = await github.paginate(
-            f"/repos/{owner}/{name}/actions/runs/{github_id}/jobs", key="jobs"
-        )
+        try:
+            jobs = await github.paginate(
+                f"/repos/{owner}/{name}/actions/runs/{github_id}/jobs", key="jobs"
+            )
+        except NotFound:
+            jobs = []
+        except GitHubError as error:
+            attempts = _job_read_failures.get(github_id, 0) + 1
+            _job_read_failures[github_id] = attempts
+            if attempts < JOB_READ_ATTEMPTS:
+                failures.append(f"{name} run {github_id}: {error}")
+                continue
+            logger.warning("giving up on the jobs of %s run %s: %s", name, github_id, error)
+            jobs = []
+        _job_read_failures.pop(github_id, None)
         async with session_scope(sessionmaker) as db:
             await db.execute(delete(WorkflowJob).where(WorkflowJob.run_id == run_id))
             db.add_all(
@@ -208,3 +260,4 @@ async def read_jobs(
             run = await db.get(WorkflowRun, run_id)
             assert run is not None
             run.jobs_read = True
+    return failures
