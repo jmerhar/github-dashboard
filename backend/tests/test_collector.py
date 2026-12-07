@@ -77,6 +77,7 @@ async def test_a_fully_successful_round_beats_the_heartbeat(settings, sender, gi
     github.on("GET", "/api/push/token", reply(200, {"ok": True}))
     github.on("GET", "/repos/octo/a/actions/workflows", reply(200, {"workflows": []}))
     github.on("GET", "/repos/octo/a/actions/runs", reply(200, {"workflow_runs": []}))
+    github.on("GET", "/users/octo/settings/billing/usage", reply(200, {"usageItems": []}))
     github.queue_graphql(repos_page([repo_node("a")]), {"repositoryOwner": None})
     application = create_app(settings, sender, github.transport)
     async with application.router.lifespan_context(application):

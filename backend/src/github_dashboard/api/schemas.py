@@ -181,6 +181,9 @@ class FindingOut(Out):
     acknowledged_at: datetime | None
     #: Whether its repository is a fork.
     fork: bool = False
+    #: What it is about: ``ci``, ``dependabot``, ``pulls``, ``repos``, ``spend`` or
+    #: ``collector``; None for a rule no longer known.
+    category: str | None = None
 
 
 class FindingsOut(BaseModel):
@@ -217,6 +220,12 @@ class PullOut(BaseModel):
     #: For Dependabot's: what the daily merge job does with it (merge, pending, failing,
     #: majors, held, no_checks).
     verdict: str | None
+    #: ``attention`` when it waits on the owner, ``waiting`` when on something else (checks
+    #: running, a draft, a hold), ``automatic`` when the merge job will merge it.
+    action: str
+    #: Why: ``review``, ``ready``, ``fix_checks``, ``migrate``, ``no_checks``, ``checks_running``,
+    #: ``draft``, ``held``, ``fork`` or ``auto_merge``.
+    reason: str
 
 
 class RunPoint(BaseModel):
@@ -290,10 +299,38 @@ class CiSummary(BaseModel):
     running: int
 
 
+class UsageRunner(BaseModel):
+    sku: str
+    minutes: float
+    billable: float
+
+
+class UsageOut(BaseModel):
+    """GitHub Actions' bill for the month so far, against the plan's allowance."""
+
+    month: str
+    days_elapsed: float
+    days_in_month: int
+    runners: list[UsageRunner]
+    #: Private repositories' minutes in Linux minutes, so far and at this pace by month's end.
+    billable: float
+    forecast: float
+    included_minutes: int
+    #: Minutes in public repositories, which are free.
+    public_minutes: float
+    storage_gb: float
+    included_storage_gb: float
+    #: What GitHub charges this month, and what it would without the allowance.
+    net: float
+    gross: float
+
+
 class CiOut(BaseModel):
     """The CI page."""
 
     summary: CiSummary
+    #: None until the billing job has read the month.
+    usage: UsageOut | None
     workflows: list[WorkflowStats]
     slowest_jobs: list[SlowJob]
     runners: list[RunnerUse]

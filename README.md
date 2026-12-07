@@ -20,19 +20,23 @@ lives in `./data`.
 
 ## What it shows
 
-- **Attention**, the home page: everything the rules below found, most urgent first. Each can
-  be snoozed for a week or a month, or acknowledged until it changes.
+- **Attention**, the home page: everything the rules below found, most urgent first, each
+  labelled by what it is about (CI, pull requests, Dependabot, repositories, spend, the
+  collector) and filterable by it. Each can be snoozed for a week or a month, or acknowledged
+  until it changes.
 - **Repositories:** every repository of the owner with its default branch's combined check
   state, open pull requests (Dependabot's, the owner's, everyone else's), open issues, last
   push, the date GitHub pauses Dependabot alerts (a year after the last push), and the latest
   release.
-- **Pull requests:** every open one, grouped by who it waits on, with what a daily merge job
-  does with each of Dependabot's.
+- **Pull requests:** every open one, in three sections: those that need the owner (to review,
+  merge, fix or migrate), those waiting on something else, and Dependabot's that a daily merge
+  job will merge; each says who opened it and why it is where it is.
 - **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
-  waiting for a runner and its latest runs; runs per day, the slowest jobs, runner minutes, and
-  what is running now.
-- **Forks:** a Show / Hide switch in the account's menu, kept per browser, leaves forks and
-  everything about them out of every page, the CI page's totals and charts included.
+  waiting for a runner and its latest runs; runs per day, what is running now, the slowest jobs
+  (median of the last 14 days' successful runs), and the month's Actions minutes against the
+  plan's allowance, with a forecast and what GitHub charges.
+- **Show forks:** a switch in the header, kept per browser, leaves forks and everything about
+  them out of every page, the CI page's totals and charts included.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
   and a switch and thresholds for every page, rule and notification. A page switched off
   disappears and its polling stops.
@@ -48,9 +52,10 @@ lives in `./data`.
 | Pull requests waiting | warning | someone else's pull request, or one of the owner's open for 14 days |
 | Idle repositories | info | no push for a year |
 | Workflow disabled | urgent, or warning | GitHub disabled a workflow for inactivity (urgent), or someone disabled it |
-| Schedule overdue | urgent | a scheduled workflow has not run since the second-last time its cron fired |
+| Schedule overdue | urgent | a scheduled workflow has not run since its cron last fired more than 24 hours ago (GitHub starts scheduled runs hours late when busy) |
 | CI slower | warning | a workflow's median successful run of the last 7 days is 50% slower than the 30 days before, and a minute at least |
 | Flaky CI | warning | a workflow passed only on a re-run twice in 30 days |
+| Actions spend | urgent, or warning | GitHub charges for Actions this month (urgent); private repositories' minutes head past the 2,000 included, or storage passes the 500 MB included |
 
 Forks are left out of the Dependabot and workflow rules unless their `forks` threshold is set:
 GitHub does not run an upstream's schedules in a fork, and a fork's dependencies are usually its

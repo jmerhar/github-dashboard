@@ -357,12 +357,21 @@ class TestOverdue:
         ]
         assert rules.overdue(ctx(workflows=items), self.P) == []
 
-    def test_a_frequent_schedule_is_judged_an_hour_back(self) -> None:
+    def test_a_frequent_schedule_is_judged_its_grace_back(self) -> None:
+        hourly = params("rule.schedule_overdue", grace_hours=1)
         every_five = flow(make_repo(), crons=["*/5 * * * *"])
         recent = [run(NOW - timedelta(minutes=9), event="schedule")]
-        assert rules.overdue(ctx(workflows=[every_five], runs=recent), self.P) == []
+        assert rules.overdue(ctx(workflows=[every_five], runs=recent), hourly) == []
         stopped = [run(NOW - timedelta(minutes=70), event="schedule")]
-        assert len(rules.overdue(ctx(workflows=[every_five], runs=stopped), self.P)) == 1
+        assert len(rules.overdue(ctx(workflows=[every_five], runs=stopped), hourly)) == 1
+
+    def test_a_daily_run_github_started_hours_late_is_not_overdue(self) -> None:
+        # Due at 06:17 each day; yesterday's started at 15:38 and today's has not yet.
+        daily = flow(make_repo(), crons=["17 6 * * *"])
+        late = [run(datetime(2026, 12, 6, 15, 38, tzinfo=UTC), event="schedule")]
+        assert rules.overdue(ctx(workflows=[daily], runs=late), self.P) == []
+        two_days = [run(datetime(2026, 12, 5, 15, 38, tzinfo=UTC), event="schedule")]
+        assert len(rules.overdue(ctx(workflows=[daily], runs=two_days), self.P)) == 1
 
     def test_a_run_exactly_when_due_counts(self) -> None:
         daily = flow(make_repo(), crons=["0 6 * * *"])
@@ -657,3 +666,45 @@ async def test_the_ci_page_can_leave_forks_out_of_every_part(client, user, app, 
     assert (every["summary"]["runs_7d"], own["summary"]["runs_7d"]) == (2, 1)
     assert [w["repo"] for w in own["workflows"]] == ["own"]
     assert sum(day["runs"] for day in own["per_day"]) == 1
+
+
+async def test_slowest_jobs_are_recent_consistent_and_the_repositorys_own(
+    client, user, app, github
+) -> None:
+    from github_dashboard.models import utcnow
+
+    now = utcnow()
+    stamp = lambda delta: (now - delta).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    await with_repo(app, github)
+    runs = [run_item(n, created_at=stamp(timedelta(days=n))) for n in range(1, 4)]
+    runs += [run_item(10, created_at=stamp(timedelta(days=20)))]
+    runs += [
+        run_item(
+            20 + n, event="dynamic", name="Dependabot Updates", created_at=stamp(timedelta(days=n))
+        )
+        for n in range(1, 4)
+    ]
+    runs += [run_item(30, created_at=stamp(timedelta(days=1)))]
+    github.on("GET", "/repos/octo/app/actions/runs", reply(200, {"workflow_runs": runs}))
+    for n in (1, 2, 3, 10, 21, 22, 23):
+        github.on(
+            "GET",
+            f"/repos/octo/app/actions/runs/{n}/jobs",
+            reply(200, {"jobs": [job_item("build")]}),
+        )
+    long = job_item("deploy", completed_at="2026-12-06T11:00:20Z")
+    github.on(
+        "GET",
+        "/repos/octo/app/actions/runs/30/jobs",
+        reply(200, {"jobs": [long, job_item("build")]}),
+    )
+    assert await app.state.services.collector.run("runs")
+
+    page = (await client.get("/api/ci")).json()
+
+    # One long deploy is not a slow job; the run 20 days ago is out of the window; Dependabot's
+    # jobs are not the repository's own.
+    assert page["slowest_jobs"] == [
+        {"repo": "app", "workflow": "CI", "job": "build", "p50": 120, "runs": 4}
+    ]
+    assert {r["runner"]: r["jobs"] for r in page["runners"]} == {"linux": 6}

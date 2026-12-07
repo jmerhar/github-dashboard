@@ -32,7 +32,7 @@ KEPT = timedelta(days=180)
 #: Runs whose jobs are read in one round; the rest wait for the next.
 JOBS_PER_ROUND = 300
 #: Rounds a run's jobs may fail to read before the run is given up on, so one run GitHub keeps
-#: refusing cannot hold up the queue, which is read oldest first.
+#: refusing cannot hold up the queue.
 JOB_READ_ATTEMPTS = 3
 #: Failed reads of each run's jobs since this process started.
 _job_read_failures: dict[int, int] = {}
@@ -248,8 +248,9 @@ def _seconds(start: str | None, end: str | None) -> int | None:
 async def read_jobs(
     github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
 ) -> list[str]:
-    """Read the jobs of completed runs whose jobs are not read yet, the oldest first, up to a
-    round's worth. Returns the reads that failed.
+    """Read the jobs of completed runs whose jobs are not read yet, the newest first, so the
+    recent runs the pages weigh most are read soonest, up to a round's worth. Returns the reads
+    that failed.
 
     A run GitHub no longer has is marked read with no jobs. One that fails
     ``JOB_READ_ATTEMPTS`` times is given up on the same way, with a warning; until then it is
@@ -260,7 +261,7 @@ async def read_jobs(
             select(WorkflowRun.id, WorkflowRun.github_id, Repo.name)
             .join(Repo, Repo.id == WorkflowRun.repo_id)
             .where(WorkflowRun.status == "completed", WorkflowRun.jobs_read.is_(False))
-            .order_by(WorkflowRun.created_at)
+            .order_by(WorkflowRun.created_at.desc())
             .limit(JOBS_PER_ROUND)
         )
         pending = rows.all()

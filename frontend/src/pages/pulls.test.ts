@@ -3,35 +3,43 @@ import { tick } from "svelte";
 import { setHideForks } from "../lib/preferences.svelte";
 import { describe, expect, it } from "vitest";
 import { fakeApi, pull, refuse } from "../testing";
-import Pulls from "./Pulls.svelte";
+import Pulls, { authorKind } from "./Pulls.svelte";
 
 const NOW = Date.parse("2026-12-07T12:00:00Z");
 
 describe("Pulls", () => {
-  it("groups pull requests by who they wait on, with the merge job's verdict for Dependabot's", async () => {
+  it("puts what needs the owner first, says who opened each and why it is where it is", async () => {
     const pulls = [
-      pull(1, { group: "review", author: "stranger", verdict: null, check_state: "FAILURE" }),
-      pull(2, { group: "mine", author: "octo", verdict: null, draft: true, check_state: null }),
-      pull(3),
-      pull(4, { verdict: "majors", check_state: "PENDING" }),
-      pull(5, { verdict: null }),
-      pull(6, { group: "bot", author: null, verdict: null }),
+      pull(1, { group: "review", author: "stranger", action: "attention", reason: "review", verdict: null, check_state: "FAILURE" }),
+      pull(2, { group: "mine", author: "octo", action: "attention", reason: "ready", verdict: null }),
+      pull(3, { action: "attention", reason: "migrate", verdict: "majors", check_state: "PENDING" }),
+      pull(4, { group: "mine", action: "waiting", reason: "draft", verdict: null, draft: true, check_state: null }),
+      pull(5, { action: "waiting", reason: "fork", fork: true, repo: "upstream" }),
+      pull(6, { group: "bot", author: null, action: "waiting", reason: "checks_running", verdict: null }),
+      pull(7, { action: "automatic", reason: "auto_merge" }),
+      pull(8, { action: "automatic", reason: "unknown_reason" }),
     ];
     render(Pulls, { api: fakeApi({ "GET /pulls": pulls }).api, now: () => NOW });
 
-    const review = (await screen.findByRole("heading", { name: /Waiting for your review/ })).closest("section")!;
-    expect(within(review).getByRole("link", { name: /#1 Bump something 1/ })).toBeInTheDocument();
-    expect(within(review).getByText("by stranger")).toBeInTheDocument();
-    expect(within(review).getByText("failing")).toHaveClass("fail");
-    const mine = screen.getByRole("heading", { name: /Yours/ }).closest("section")!;
-    expect(within(mine).getByText("draft")).toBeInTheDocument();
-    expect(within(mine).queryByText(/^by /)).not.toBeInTheDocument();
-    const dependabot = screen.getByRole("heading", { name: /Dependabot/ }).closest("section")!;
-    expect(within(dependabot).getAllByText("merges when green")).toHaveLength(2);
-    expect(within(dependabot).getByText("major: by hand")).toHaveClass("none");
-    expect(within(dependabot).getAllByText("yesterday")).toHaveLength(3);
-    const bots = screen.getByRole("heading", { name: /Other bots/ }).closest("section")!;
-    expect(within(bots).getByText("by ?")).toBeInTheDocument();
+    const headings = await screen.findAllByRole("heading", { level: 2 });
+    expect(headings.map((h) => h.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Needs you 3", "Waiting 3", "Merges automatically 2"]);
+    const [needs, waiting, automatic] = headings.map((h) => h.closest("section")!) as [HTMLElement, HTMLElement, HTMLElement];
+    const first = within(needs).getAllByRole("row")[1]!;
+    expect(within(first).getByRole("link", { name: "#1 Bump something 1" })).toBeInTheDocument();
+    expect(within(first).getByText("stranger")).toBeInTheDocument();
+    expect(within(first).getByText("review it")).toHaveClass("running");
+    expect(within(first).getByText("failing")).toHaveClass("fail");
+    expect(within(needs).getByText("You")).toHaveClass("author", "you");
+    expect(within(needs).getByText("ready to merge")).toBeInTheDocument();
+    expect(within(needs).getByText("major: migrate by hand")).toBeInTheDocument();
+    expect(within(needs).getByText("Dependabot")).toHaveClass("author", "dependabot");
+    expect(within(waiting).getByText("draft", { selector: ".tag" })).toBeInTheDocument();
+    expect(within(waiting).getByText("fork")).toHaveClass("tag");
+    expect(within(waiting).getByText("fork: upstream's")).toBeInTheDocument();
+    expect(within(waiting).getByText("?")).toHaveClass("author", "bot");
+    expect(within(automatic).getByText("merges when green")).toHaveClass("pass");
+    expect(within(automatic).getByText("unknown_reason")).toBeInTheDocument();
+    expect(within(automatic).getAllByText("yesterday")).toHaveLength(2);
   });
 
   it("leaves forks' pull requests out while forks are hidden", async () => {
@@ -65,5 +73,11 @@ describe("Pulls", () => {
   it("shows a loading line until the list arrives", () => {
     render(Pulls, { api: fakeApi({ "GET /pulls": [] }).api });
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+});
+
+describe("authorKind", () => {
+  it("names each group of author", () => {
+    expect(["dependabot", "mine", "bot", "review"].map((group) => authorKind({ group }))).toEqual(["dependabot", "you", "bot", "person"]);
   });
 });

@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from ..github.client import RateLimit
-from ..models import Repo, SyncState, Workflow, WorkflowRun
+from ..models import Repo, SyncState, UsageItem, Workflow, WorkflowRun
 
 Severity = Literal["urgent", "warn", "info"]
 #: The order findings are listed and digested in.
@@ -51,6 +51,8 @@ class Context:
     workflows: list[Workflow] = field(default_factory=list)
     #: The runs of the last 37 days, the longest any rule looks back.
     runs: list[WorkflowRun] = field(default_factory=list)
+    #: This month's billing usage.
+    usage: list[UsageItem] = field(default_factory=list)
 
 
 Rule = Callable[[Context, dict[str, Any]], list[Finding]]
@@ -68,7 +70,7 @@ def is_dependabot(login: str | None) -> bool:
 
 def all_rules() -> dict[str, Rule]:
     """Every rule by the key of the feature that switches it."""
-    from . import actions, ci, collector, dependabot, pulls, repos
+    from . import actions, ci, collector, dependabot, pulls, repos, spend
 
     return {
         "rule.ci_failing": ci.failing,
@@ -81,4 +83,5 @@ def all_rules() -> dict[str, Rule]:
         "rule.schedule_overdue": actions.overdue,
         "rule.ci_slower": actions.slower,
         "rule.flaky": actions.flaky,
+        "rule.actions_spend": spend.over,
     }

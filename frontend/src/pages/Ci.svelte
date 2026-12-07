@@ -40,7 +40,6 @@
       : [],
   );
   const busiest = $derived(ci ? Math.max(1, ...ci.per_day.map((d) => d.runs)) : 1);
-  const mostMinutes = $derived(ci ? Math.max(1, ...ci.runners.map((r) => r.minutes)) : 1);
 
   /** Read the page, again whenever forks are hidden or shown: the server leaves them out of
    * the summary, the charts and the tables alike. */
@@ -171,13 +170,18 @@
   <div class="two">
     <section class="card">
       <h2>{m.ci_slowest()}</h2>
+      <p class="muted help">{m.ci_slowest_help()}</p>
       {#if ci.slowest_jobs.length}
         <table class="grid">
           <tbody>
             {#each ci.slowest_jobs as job (job.repo + job.workflow + job.job)}
               <tr>
-                <th scope="row"><span class="muted">{job.repo} · {job.workflow}</span><br />{job.job}</th>
-                <td class="num">{duration(job.p50)}</td>
+                <th scope="row">
+                  <span class="muted">{job.repo} · {job.workflow}</span><br />{job.job}
+                </th>
+                <td class="num">
+                  {duration(job.p50)}<br /><small class="muted">{m.ci_runs_count_short({ count: job.runs })}</small>
+                </td>
               </tr>
             {/each}
           </tbody>
@@ -186,21 +190,65 @@
         <p class="muted">{m.ci_no_jobs()}</p>
       {/if}
     </section>
-    <section class="card">
-      <h2>{m.ci_runners()}</h2>
-      {#if ci.runners.length}
-        <ul class="bars">
-          {#each ci.runners as use (use.runner)}
-            <li>
-              <span class="label">{use.runner}</span>
-              <span class="bar"><span style="width: {(use.minutes / mostMinutes) * 100}%"></span></span>
-              <span class="value">{m.ci_minutes({ minutes: Math.round(use.minutes) })}</span>
-            </li>
-          {/each}
-        </ul>
-        <small class="muted">{m.ci_runners_help()}</small>
+    <section class="card usage">
+      <h2>{m.usage_title()}</h2>
+      {#if ci.usage}
+        {@const usage = ci.usage}
+        {@const used = usage.billable / usage.included_minutes}
+        {@const heading = usage.forecast / usage.included_minutes}
+        {@const tone = usage.net > 0 || used > 1 ? "fail" : heading > 1 ? "running" : "pass"}
+        <p class="usage-headline">
+          <strong>{Math.round(usage.billable)}</strong>
+          <span class="muted">{m.usage_of_included({ included: usage.included_minutes })}</span>
+          <span class="badge {tone}">
+            {tone === "fail" ? m.usage_over() : tone === "running" ? m.usage_heading_over() : m.usage_within()}
+          </span>
+        </p>
+        <div
+          class="meter"
+          role="meter"
+          aria-valuemin="0"
+          aria-valuemax={usage.included_minutes}
+          aria-valuenow={Math.round(usage.billable)}
+          aria-label={m.usage_meter()}
+        >
+          <span class="used {tone}" style="width: {Math.min(used, 1) * 100}%"></span>
+          <span class="forecast" style="left: {Math.min(heading, 1) * 100}%" title={m.usage_forecast({ minutes: Math.round(usage.forecast) })}></span>
+        </div>
+        <p class="muted small">
+          {m.usage_forecast_line({ minutes: Math.round(usage.forecast), day: Math.floor(usage.days_elapsed), days: usage.days_in_month })}
+        </p>
+        <table class="grid">
+          <thead>
+            <tr>
+              <th scope="col">{m.usage_runner()}</th>
+              <th scope="col" class="num">{m.usage_minutes()}</th>
+              <th scope="col" class="num">{m.usage_billable()}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each usage.runners as runner (runner.sku)}
+              <tr>
+                <th scope="row">{runner.sku.replace(/^Actions /, "")}</th>
+                <td class="num">{Math.round(runner.minutes)}</td>
+                <td class="num">{Math.round(runner.billable)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <dl class="facts compact">
+          <div><dt>{m.usage_public()}</dt><dd>{m.ci_minutes({ minutes: Math.round(usage.public_minutes) })}</dd></div>
+          <div>
+            <dt>{m.usage_storage()}</dt>
+            <dd class:over={usage.storage_gb > usage.included_storage_gb}>
+              {m.usage_storage_value({ used: Math.round(usage.storage_gb * 1000), included: Math.round(usage.included_storage_gb * 1000) })}
+            </dd>
+          </div>
+          <div><dt>{m.usage_charged()}</dt><dd class:over={usage.net > 0}>${usage.net.toFixed(2)}</dd></div>
+        </dl>
+        <small class="muted">{m.usage_help()}</small>
       {:else}
-        <p class="muted">{m.ci_no_jobs()}</p>
+        <p class="muted">{m.usage_unread()}</p>
       {/if}
     </section>
   </div>

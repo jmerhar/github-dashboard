@@ -16,8 +16,6 @@ from . import Context, Finding
 #: A schedule whose expected runs reach further back than the runs kept on first sight is not
 #: judged: its runs may simply not have been read.
 JUDGED_WINDOW = timedelta(days=28)
-#: How long after its time a scheduled run may start and be read before it counts as missed.
-SCHEDULE_GRACE = timedelta(hours=1)
 #: The least slowdown worth a finding, however large the percentage.
 MIN_SLOWDOWN = 60
 
@@ -58,22 +56,23 @@ def disabled(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     return found
 
 
-def _expected(crons: list[str], now: datetime) -> datetime | None:
+def _expected(crons: list[str], now: datetime, grace: timedelta) -> datetime | None:
     """The latest moment by which a scheduled run should have happened and been read: the most
-    recent time any of the crons fired before ``SCHEDULE_GRACE`` ago, which leaves room for
-    GitHub starting scheduled runs late and for the runs being read only every few minutes."""
+    recent time any of the crons fired before ``grace`` ago. GitHub starts scheduled runs late,
+    by hours when it is busy, and the runs are read only every few minutes."""
     due = []
     for expression in crons:
         try:
-            due.append(next(CronSim(expression, now - SCHEDULE_GRACE, reverse=True)))
+            due.append(next(CronSim(expression, now - grace, reverse=True)))
         except CronSimError, StopIteration:
             continue
     return max(due) if due else None
 
 
 def overdue(ctx: Context, params: dict[str, Any]) -> list[Finding]:
-    """Urgent: an active scheduled workflow with no scheduled run since it was last due. Forks
-    only with ``forks``."""
+    """Urgent: an active scheduled workflow with no scheduled run since it was last due more than
+    ``grace_hours`` ago. Forks only with ``forks``."""
+    grace = timedelta(hours=params["grace_hours"])
     last_scheduled: dict[int, datetime] = {}
     for run in ctx.runs:
         if run.event == "schedule":
@@ -85,7 +84,7 @@ def overdue(ctx: Context, params: dict[str, Any]) -> list[Finding]:
         repo = workflow.repo
         if not _watched(workflow, params) or workflow.state != "active" or not workflow.crons:
             continue
-        due = _expected(workflow.crons, ctx.now)
+        due = _expected(workflow.crons, ctx.now, grace)
         if due is None or due < ctx.now - JUDGED_WINDOW or workflow.created_at > due:
             continue
         last = last_scheduled.get(workflow.github_id)

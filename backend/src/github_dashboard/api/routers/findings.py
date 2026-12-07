@@ -5,6 +5,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 
+from ... import features
 from ...findings import muted
 from ...models import Finding, Repo, utcnow
 from ...rules import SEVERITIES
@@ -43,7 +44,10 @@ async def list_findings(db: DbDep) -> FindingsOut:
     forks = set((await db.execute(select(Repo.name).where(Repo.fork.is_(True)))).scalars())
 
     def out(row: Finding) -> FindingOut:
-        return FindingOut.model_validate(row).model_copy(update={"fork": row.repo in forks})
+        feature = features.BY_KEY.get(row.rule)
+        return FindingOut.model_validate(row).model_copy(
+            update={"fork": row.repo in forks, "category": feature.category if feature else None}
+        )
 
     order = lambda row: (SEVERITIES.index(row.severity), row.first_seen_at, row.key)  # noqa: E731
     return FindingsOut(

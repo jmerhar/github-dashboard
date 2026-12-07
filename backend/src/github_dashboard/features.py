@@ -30,40 +30,76 @@ class Feature:
     default: bool = True
     #: Thresholds and their defaults, such as ``{"days": 30}``.
     params: dict[str, Any] = field(default_factory=dict)
+    #: What a rule's findings are about, for the Attention page to label and filter them by:
+    #: ``ci``, ``dependabot``, ``pulls``, ``repos``, ``spend`` or ``collector``.
+    category: str | None = None
 
 
 FEATURES: tuple[Feature, ...] = (
     Feature("page.attention", "page", jobs=("repos",)),
     Feature("page.repos", "page", jobs=("repos",)),
     Feature("page.pulls", "page", jobs=("repos",)),
-    Feature("page.ci", "page", jobs=("repos", "workflows", "runs")),
-    Feature("rule.ci_failing", "rule", jobs=("repos",)),
-    Feature("rule.collector", "rule", params={"stale_minutes": 60, "token_days": 14}),
+    Feature("page.ci", "page", jobs=("repos", "workflows", "runs", "billing")),
+    Feature("rule.ci_failing", "rule", jobs=("repos",), category="ci"),
+    Feature(
+        "rule.collector",
+        "rule",
+        params={"stale_minutes": 60, "token_days": 14},
+        category="collector",
+    ),
     Feature(
         "rule.dependabot_pause",
         "rule",
         jobs=("repos",),
         params={"warn_days": 30, "urgent_days": 75, "forks": False},
+        category="dependabot",
     ),
     Feature(
         "rule.dependabot_stuck",
         "rule",
         jobs=("repos",),
         params={"pending_days": 2, "no_checks_repos": "", "forks": False},
+        category="dependabot",
     ),
-    Feature("rule.pull_requests", "rule", jobs=("repos",), params={"own_days": 14}),
-    Feature("rule.idle_repos", "rule", jobs=("repos",), params={"days": 365}),
-    Feature("rule.workflow_disabled", "rule", jobs=("repos", "workflows"), params={"forks": False}),
+    Feature(
+        "rule.pull_requests", "rule", jobs=("repos",), params={"own_days": 14}, category="pulls"
+    ),
+    Feature("rule.idle_repos", "rule", jobs=("repos",), params={"days": 365}, category="repos"),
+    Feature(
+        "rule.workflow_disabled",
+        "rule",
+        jobs=("repos", "workflows"),
+        params={"forks": False},
+        category="ci",
+    ),
     Feature(
         "rule.schedule_overdue",
         "rule",
         jobs=("repos", "workflows", "runs"),
-        params={"forks": False},
+        params={"forks": False, "grace_hours": 24},
+        category="ci",
     ),
     Feature(
-        "rule.ci_slower", "rule", jobs=("repos", "runs"), params={"percent": 50, "min_runs": 5}
+        "rule.ci_slower",
+        "rule",
+        jobs=("repos", "runs"),
+        params={"percent": 50, "min_runs": 5},
+        category="ci",
     ),
-    Feature("rule.flaky", "rule", jobs=("repos", "runs"), params={"days": 30, "reruns": 2}),
+    Feature(
+        "rule.flaky",
+        "rule",
+        jobs=("repos", "runs"),
+        params={"days": 30, "reruns": 2},
+        category="ci",
+    ),
+    Feature(
+        "rule.actions_spend",
+        "rule",
+        jobs=("billing",),
+        params={"included_minutes": 2000, "included_storage_mb": 500},
+        category="spend",
+    ),
     Feature("notify.urgent", "notification"),
     Feature("notify.digest", "notification", params={"time": "08:00", "always": False}),
 )

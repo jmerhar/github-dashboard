@@ -103,6 +103,7 @@ export function finding(id: number, changes: Partial<FindingItem> = {}): Finding
     snoozed_until: null,
     acknowledged_at: null,
     fork: false,
+    category: "ci",
     ...changes,
   };
 }
@@ -122,6 +123,8 @@ export function pull(number: number, changes: Partial<Pull> = {}): Pull {
     updated_at: "2026-12-06T12:00:00Z",
     group: "dependabot",
     verdict: "merge",
+    action: "automatic",
+    reason: "auto_merge",
     fork: false,
     ...changes,
   };

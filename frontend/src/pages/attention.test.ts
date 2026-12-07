@@ -110,6 +110,31 @@ describe("Attention", () => {
     setHideForks(false);
   });
 
+  it("labels each finding by what it is about, and filters by it", async () => {
+    const findings = {
+      open: [
+        finding(1, { title: "CI one", category: "ci" }),
+        finding(2, { title: "PR one", category: "pulls" }),
+        finding(3, { title: "Old rule", category: null }),
+      ],
+      muted: [finding(4, { title: "Muted CI", category: "ci", acknowledged_at: "2026-12-07T10:00:00Z" })],
+      resolved: [],
+    };
+    render(Attention, { api: fakeApi({ "GET /findings": findings }).api, now: () => NOW });
+    await screen.findByText("CI one");
+    expect(screen.getByText("CI one").closest("li")).toHaveTextContent("CI");
+    expect(screen.getByText("Old rule").closest("li")).toHaveTextContent("Other");
+    const chips = screen.getByRole("group", { name: "Show" });
+    expect(within(chips).getAllByRole("button").map((b) => b.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All 3", "CI 1", "Pull requests 1"]);
+
+    await fireEvent.click(within(chips).getByRole("button", { name: /Pull requests/ }));
+    expect(screen.queryByText("CI one")).not.toBeInTheDocument();
+    expect(screen.getByText("PR one")).toBeInTheDocument();
+    expect(screen.queryByText(/Snoozed or acknowledged/)).not.toBeInTheDocument();
+    await fireEvent.click(within(chips).getByRole("button", { name: /All/ }));
+    expect(screen.getByText("CI one")).toBeInTheDocument();
+  });
+
   it("shows a loading line until the list arrives", () => {
     render(Attention, { api: fakeApi({ "GET /findings": { open: [], muted: [], resolved: [] } }).api });
     expect(screen.getByText("Loading…")).toBeInTheDocument();

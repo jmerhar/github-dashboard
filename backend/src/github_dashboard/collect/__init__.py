@@ -28,7 +28,7 @@ from .. import backups, features, findings, notifications
 from ..config import Settings
 from ..github.client import GitHub
 from ..models import SyncState, utcnow
-from . import actions, repos
+from . import actions, billing, repos
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ INTERVALS = {
     "repos": 600.0,
     "workflows": 3600.0,
     "runs": 600.0,
+    "billing": 21600.0,
     "findings": 300.0,
     "digest": 300.0,
     "snapshot": 900.0,
@@ -70,6 +71,7 @@ class Collector:
             work["repos"] = self._repos
             work["workflows"] = self._workflows
             work["runs"] = self._runs
+            work["billing"] = self._billing
         self.jobs = {name: work[name] for name in INTERVALS if name in work}
 
     @property
@@ -155,6 +157,13 @@ class Collector:
     async def _runs(self) -> None:
         assert self.github is not None and self.settings.github_owner
         await actions.sync_runs(self.github, self.sessionmaker, self.settings.github_owner)
+
+    async def _billing(self) -> None:
+        assert self.github is not None and self.settings.github_owner
+        now = self.now()
+        lines = await billing.fetch(self.github, self.settings.github_owner, now)
+        async with session_scope(self.sessionmaker) as db:
+            await billing.store(db, lines, now)
 
     async def _findings(self) -> None:
         """Run the rules over what is stored, record the outcome, and send what is urgent."""

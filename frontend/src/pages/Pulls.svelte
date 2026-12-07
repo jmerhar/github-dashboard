@@ -1,6 +1,19 @@
+<script lang="ts" module>
+  import type { Pull } from "../lib/api";
+
+  /** Who opened a pull request, as the page labels it. */
+  export function authorKind(pull: Pick<Pull, "group">): "dependabot" | "you" | "bot" | "person" {
+    if (pull.group === "dependabot") return "dependabot";
+    if (pull.group === "mine") return "you";
+    return pull.group === "bot" ? "bot" : "person";
+  }
+</script>
+
 <script lang="ts">
+  import Bot from "@lucide/svelte/icons/bot";
+  import User from "@lucide/svelte/icons/user";
   import { onMount } from "svelte";
-  import type { Api, Pull } from "../lib/api";
+  import type { Api } from "../lib/api";
   import { errorMessage } from "../lib/errors";
   import { moment, relative } from "../lib/format";
   import { withoutHiddenForks } from "../lib/preferences.svelte";
@@ -12,21 +25,25 @@
   let pulls = $state<Pull[] | null>(null);
   let error = $state("");
 
-  const groups: [string, () => string][] = [
-    ["review", m.pulls_review],
-    ["mine", m.pulls_mine],
-    ["dependabot", m.pulls_dependabot],
-    ["bot", m.pulls_bots],
+  /** The sections, in the order the API sorts them: what waits on the owner first. */
+  const sections: [string, () => string, () => string][] = [
+    ["attention", m.pulls_attention, m.pulls_attention_help],
+    ["waiting", m.pulls_waiting, m.pulls_waiting_help],
+    ["automatic", m.pulls_automatic, m.pulls_automatic_help],
   ];
   const checkLabel = { pass: m.ci_pass, fail: m.ci_fail, running: m.ci_running, none: m.ci_none };
-  /** What the daily merge job does with each Dependabot pull request, and its colour. */
-  const verdicts: Record<string, [() => string, string]> = {
-    merge: [m.verdict_merge, "pass"],
-    pending: [m.verdict_pending, "running"],
-    failing: [m.verdict_failing, "fail"],
-    majors: [m.verdict_majors, "none"],
-    held: [m.verdict_held, "none"],
-    no_checks: [m.verdict_no_checks, "fail"],
+  /** Why each pull request is where it is, and how loudly to say it. */
+  const reasons: Record<string, [() => string, string]> = {
+    review: [m.reason_review, "running"],
+    ready: [m.reason_ready, "running"],
+    fix_checks: [m.reason_fix_checks, "fail"],
+    migrate: [m.reason_migrate, "running"],
+    no_checks: [m.reason_no_checks, "fail"],
+    checks_running: [m.reason_checks_running, "none"],
+    draft: [m.reason_draft, "none"],
+    held: [m.reason_held, "none"],
+    fork: [m.reason_fork, "none"],
+    auto_merge: [m.reason_auto_merge, "pass"],
   };
 
   onMount(async () => {
@@ -41,41 +58,53 @@
 <h1>{m.pulls_title()}</h1>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if pulls}
-  {#if withoutHiddenForks(pulls).length === 0}
+  {@const shown = withoutHiddenForks(pulls)}
+  {#if shown.length === 0}
     <p class="muted">{m.pulls_none()}</p>
   {/if}
-  {#each groups as [group, heading] (group)}
-    {@const shown = withoutHiddenForks(pulls).filter((pull) => pull.group === group)}
-    {#if shown.length}
-      <section class="pulls">
-        <h2>{heading()} <span class="count">{shown.length}</span></h2>
+  {#each sections as [action, heading, help] (action)}
+    {@const group = shown.filter((pull) => pull.action === action)}
+    {#if group.length}
+      <section class="pulls {action}">
+        <h2>{heading()} <span class="count">{group.length}</span></h2>
+        <p class="muted help">{help()}</p>
         <div class="table-scroll">
           <table class="grid">
             <thead>
               <tr>
+                <th scope="col">{m.col_repo()}</th>
                 <th scope="col">{m.col_pull()}</th>
+                <th scope="col">{m.col_author()}</th>
                 <th scope="col">{m.col_ci()}</th>
-                {#if group === "dependabot"}<th scope="col">{m.col_verdict()}</th>{/if}
+                <th scope="col">{m.col_why()}</th>
                 <th scope="col">{m.col_opened()}</th>
               </tr>
             </thead>
             <tbody>
-              {#each shown as pull (`${pull.repo}#${pull.number}`)}
+              {#each group as pull (`${pull.repo}#${pull.number}`)}
                 {@const tone = ciTone(pull.check_state)}
+                {@const [why, whyTone] = reasons[pull.reason] ?? [() => pull.reason, "none"]}
+                {@const kind = authorKind(pull)}
                 <tr>
+                  <td class="repo-cell">
+                    <span class="repo-name">{pull.repo}</span>
+                    {#if pull.fork}<span class="tag">{m.tag_fork()}</span>{/if}
+                  </td>
                   <th scope="row" class="pull">
-                    <span class="title">
-                      <span class="muted">{pull.repo}</span>
-                      <a href={pull.url} target="_blank" rel="noopener">#{pull.number} {pull.title}</a>
-                      {#if pull.draft}<span class="tag">{m.tag_draft()}</span>{/if}
-                    </span>
-                    {#if group !== "dependabot" && group !== "mine"}<small class="muted">{m.pull_by({ author: pull.author ?? "?" })}</small>{/if}
+                    <a href={pull.url} target="_blank" rel="noopener">
+                      <span class="number">#{pull.number}</span>
+                      {pull.title}
+                    </a>
+                    {#if pull.draft}<span class="tag">{m.tag_draft()}</span>{/if}
                   </th>
+                  <td>
+                    <span class="author {kind}">
+                      {#if kind === "dependabot" || kind === "bot"}<Bot size={13} aria-hidden="true" />{:else}<User size={13} aria-hidden="true" />{/if}
+                      {kind === "dependabot" ? m.author_dependabot() : kind === "you" ? m.author_you() : (pull.author ?? "?")}
+                    </span>
+                  </td>
                   <td><span class="badge {tone}">{checkLabel[tone]()}</span></td>
-                  {#if group === "dependabot"}
-                    {@const [label, colour] = verdicts[pull.verdict ?? "merge"]!}
-                    <td><span class="badge {colour}">{label()}</span></td>
-                  {/if}
+                  <td><span class="badge {whyTone}">{why()}</span></td>
                   <td class="nowrap"><span title={moment(pull.created_at)}>{relative(pull.created_at, now())}</span></td>
                 </tr>
               {/each}

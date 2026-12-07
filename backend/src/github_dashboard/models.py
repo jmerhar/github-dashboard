@@ -17,6 +17,7 @@ from jigkit.models import Base, TimestampMixin, UtcDateTime, utcnow
 from sqlalchemy import (
     JSON,
     Boolean,
+    Float,
     ForeignKey,
     Integer,
     LargeBinary,
@@ -35,6 +36,7 @@ __all__ = [
     "Session",
     "Setting",
     "SyncState",
+    "UsageItem",
     "User",
     "Workflow",
     "WorkflowJob",
@@ -233,6 +235,30 @@ class WorkflowJob(Base):
     duration: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     run: Mapped[WorkflowRun] = relationship(back_populates="jobs")
+
+
+class UsageItem(Base):
+    """One line of GitHub's billing usage: a day's use of one product by one repository."""
+
+    __tablename__ = "usage_item"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #: The billing month it belongs to, as ``YYYY-MM``.
+    month: Mapped[str] = mapped_column(String(7), index=True)
+    date: Mapped[datetime] = mapped_column(UtcDateTime)
+    product: Mapped[str] = mapped_column(String(50))
+    #: GitHub's name for what was used, such as ``Actions Linux`` or ``Actions storage``.
+    sku: Mapped[str] = mapped_column(String(100))
+    #: ``Minutes``, ``GigabyteHours`` and the like.
+    unit: Mapped[str] = mapped_column(String(50))
+    quantity: Mapped[float] = mapped_column(Float)
+    price: Mapped[float] = mapped_column(Float)
+    gross: Mapped[float] = mapped_column(Float)
+    #: What the included allowance (or a public repository's free use) covered.
+    discount: Mapped[float] = mapped_column(Float)
+    #: What is charged.
+    net: Mapped[float] = mapped_column(Float)
+    repo: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class Finding(Base):

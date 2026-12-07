@@ -4,8 +4,6 @@
   import { browserAuthenticator, type Authenticator } from "@jmerhar/jigkit/passkeys";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
-  import EyeOff from "@lucide/svelte/icons/eye-off";
-  import GitFork from "@lucide/svelte/icons/git-fork";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
@@ -20,7 +18,8 @@
   import { Api, ApiError, type Feature, type Me } from "./lib/api";
   import { errorMessage } from "./lib/errors";
   import { memory } from "./lib/passkeys";
-  import { preferences, setHideForks, withoutHiddenForks } from "./lib/preferences.svelte";
+  import ForksSwitch from "./lib/ForksSwitch.svelte";
+  import { preferences, withoutHiddenForks } from "./lib/preferences.svelte";
   import { chooseTheme, type Theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
   import Account from "./pages/Account.svelte";
@@ -103,15 +102,6 @@
 
   const switches = $derived<NavSwitch[]>([
     {
-      label: m.field_forks(),
-      value: preferences.hideForks ? "hide" : "show",
-      options: [
-        { value: "show", label: m.forks_show(), icon: GitFork },
-        { value: "hide", label: m.forks_hide(), icon: EyeOff },
-      ],
-      onchange: (value) => setHideForks(value === "hide"),
-    },
-    {
       label: m.field_theme(),
       value: preferences.theme,
       options: [
@@ -193,6 +183,7 @@
     }}
   />
 {:else if me}
+  {#snippet tools()}<ForksSwitch />{/snippet}
   <AppNav
     brand={m.app_name()}
     home="#/"
@@ -217,6 +208,7 @@
       logOut: { label: m.log_out(), icon: LogOut, onclick: () => void logOut() },
     }}
     labels={{ nav: m.nav_main(), more: m.nav_more(), moreIcon: Ellipsis }}
+    {tools}
   />
   <main>
     <PasskeyOffer

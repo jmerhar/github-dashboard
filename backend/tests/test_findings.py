@@ -311,3 +311,52 @@ async def test_findings_pulls_and_workflows_say_when_theirs_is_a_fork(
     assert listed == {"title a": True, "title b": False, "title c": False}
     assert [p["fork"] for p in (await client.get("/api/pulls")).json()] == [True]
     assert [w["fork"] for w in (await client.get("/api/ci")).json()["workflows"]] == [True]
+
+
+class TestPullActions:
+    @pytest.mark.parametrize(
+        ("group", "state", "draft", "outcome", "fork", "expected"),
+        [
+            ("dependabot", "SUCCESS", False, "merge", False, ("automatic", "auto_merge")),
+            ("dependabot", "PENDING", False, "pending", False, ("waiting", "checks_running")),
+            ("dependabot", "FAILURE", False, "failing", False, ("attention", "fix_checks")),
+            ("dependabot", "FAILURE", False, "majors", False, ("attention", "migrate")),
+            ("dependabot", "SUCCESS", False, "held", False, ("waiting", "held")),
+            ("dependabot", None, False, "no_checks", False, ("attention", "no_checks")),
+            ("dependabot", None, False, "no_checks", True, ("waiting", "fork")),
+            ("review", "SUCCESS", False, None, False, ("attention", "review")),
+            ("review", "FAILURE", False, None, False, ("attention", "review")),
+            ("review", "SUCCESS", True, None, False, ("waiting", "draft")),
+            ("mine", "SUCCESS", False, None, False, ("attention", "ready")),
+            ("mine", "FAILURE", False, None, False, ("attention", "fix_checks")),
+            ("mine", "EXPECTED", False, None, False, ("waiting", "checks_running")),
+            ("bot", "SUCCESS", False, None, False, ("attention", "review")),
+            ("bot", "ERROR", False, None, False, ("attention", "fix_checks")),
+        ],
+    )
+    def test_each_pull_request_waits_on_the_right_thing(
+        self, group, state, draft, outcome, fork, expected
+    ) -> None:
+        from github_dashboard.api.routers.pulls import action
+
+        assert action(group, state, draft, outcome, fork) == expected
+
+    async def test_those_waiting_on_the_owner_come_first(self, client, user, app, github) -> None:
+        green = pull_node(1, createdAt="2026-10-01T00:00:00Z")
+        green["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = "SUCCESS"
+        failing = pull_node(2, createdAt="2026-11-01T00:00:00Z")
+        failing["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = "FAILURE"
+        stranger = pull_node(3, author="stranger", createdAt="2026-11-15T00:00:00Z")
+        stranger["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = "SUCCESS"
+        github.queue_graphql(
+            repos_page([repo_node("app", pullRequests={"nodes": [green, failing, stranger]})])
+        )
+        await app.state.services.collector.run("repos")
+
+        listed = (await client.get("/api/pulls")).json()
+
+        assert [(p["number"], p["action"], p["reason"]) for p in listed] == [
+            (2, "attention", "fix_checks"),
+            (3, "attention", "review"),
+            (1, "automatic", "auto_merge"),
+        ]

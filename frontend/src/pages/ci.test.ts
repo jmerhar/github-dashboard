@@ -15,6 +15,7 @@ const point = (conclusion: string | null, status = "completed", duration: number
 });
 
 const DATA: CiData = {
+  usage: null,
   summary: { runs_7d: 12, success_7d: 0.75, minutes_7d: 42.4, running: 1 },
   workflows: [
     {
@@ -81,9 +82,8 @@ describe("Ci", () => {
     expect(within(nightly).getByText("disabled")).toBeInTheDocument();
     expect(within(nightly).getAllByText("–").length).toBeGreaterThan(0);
 
-    expect(screen.getByRole("heading", { name: "Slowest jobs" }).closest("section")).toHaveTextContent("test5 min 00 s");
-    const runners = screen.getByRole("heading", { name: "Runner minutes, 30 days" }).closest("section")!;
-    expect(runners).toHaveTextContent("linux 400 min");
+    expect(screen.getByRole("heading", { name: "Slowest jobs" }).closest("section")).toHaveTextContent("test5 min 00 s9 runs");
+    expect(screen.getByText(/Not read from GitHub's billing yet/)).toBeInTheDocument();
     expect(screen.getByText("today")).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe("Ci", () => {
     const empty = { ...DATA, workflows: [], slowest_jobs: [], runners: [], running: [], summary: { ...DATA.summary, success_7d: null } };
     render(Ci, { api: fakeApi({ "GET /ci": empty }).api });
     expect(await screen.findByText("No workflow runs in the last 30 days yet.")).toBeInTheDocument();
-    expect(screen.getAllByText("No job timings read yet.")).toHaveLength(2);
+    expect(screen.getByText("No job timings read yet.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Running now" })).not.toBeInTheDocument();
     document.body.innerHTML = "";
 
@@ -114,6 +114,52 @@ describe("Ci", () => {
   it("shows a loading line until the data arrives", () => {
     render(Ci, { api: fakeApi({ "GET /ci": DATA }).api });
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+});
+
+const USAGE = {
+  month: "2026-12",
+  days_elapsed: 10,
+  days_in_month: 31,
+  runners: [
+    { sku: "Actions Linux", minutes: 900, billable: 400 },
+    { sku: "Actions macOS 3-core", minutes: 20, billable: 206.7 },
+  ],
+  billable: 606.7,
+  forecast: 1880.8,
+  included_minutes: 2000,
+  public_minutes: 500,
+  storage_gb: 0.12,
+  included_storage_gb: 0.5,
+  net: 0,
+  gross: 4.5,
+};
+
+describe("the month's minutes", () => {
+  it("shows the minutes counted against the allowance, the forecast and the charges", async () => {
+    render(Ci, { api: fakeApi({ "GET /ci": { ...DATA, usage: USAGE } }).api, now: () => NOW });
+    const card = (await screen.findByRole("heading", { name: "Actions minutes this month" })).closest("section")!;
+
+    expect(within(card).getByText("607")).toBeInTheDocument();
+    expect(within(card).getByText("within the allowance")).toHaveClass("pass");
+    expect(within(card).getByRole("meter", { name: "Minutes used of those included" })).toHaveAttribute("aria-valuenow", "607");
+    expect(within(card).getByText(/At this pace, 1881 by the month's end \(day 10 of 31\)/)).toBeInTheDocument();
+    expect(within(card).getByRole("rowheader", { name: "macOS 3-core" })).toBeInTheDocument();
+    expect(within(card).getByText("120 of 500 MB")).not.toHaveClass("over");
+    expect(within(card).getByText("$0.00")).not.toHaveClass("over");
+  });
+
+  it("warns when heading over, and says when over or charged", async () => {
+    const heading = { ...USAGE, forecast: 2500 };
+    const { unmount } = render(Ci, { api: fakeApi({ "GET /ci": { ...DATA, usage: heading } }).api });
+    expect(await screen.findByText("heading over")).toHaveClass("running");
+    unmount();
+
+    const charged = { ...USAGE, billable: 2100, forecast: 6000, net: 1.25, storage_gb: 0.7 };
+    render(Ci, { api: fakeApi({ "GET /ci": { ...DATA, usage: charged } }).api });
+    expect(await screen.findByText("over the allowance")).toHaveClass("fail");
+    expect(screen.getByText("$1.25")).toHaveClass("over");
+    expect(screen.getByText("700 of 500 MB")).toHaveClass("over");
   });
 });
 

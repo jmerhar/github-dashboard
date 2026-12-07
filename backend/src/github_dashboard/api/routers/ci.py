@@ -8,7 +8,10 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from ...models import Repo, Workflow, WorkflowRun, utcnow
+from ... import features
+from ...billing import month_key, summarize
+from ...ci_state import CI_EVENTS
+from ...models import Repo, UsageItem, Workflow, WorkflowRun, utcnow
 from ..deps import DbDep, ServicesDep, get_session, require_feature
 from ..schemas import (
     CiOut,
@@ -18,6 +21,8 @@ from ..schemas import (
     RunningRun,
     RunPoint,
     SlowJob,
+    UsageOut,
+    UsageRunner,
     WorkflowStats,
 )
 
@@ -31,6 +36,14 @@ router = APIRouter(
 WINDOW = timedelta(days=30)
 #: Runs drawn in each workflow's history.
 RECENT = 20
+#: How far back the slowest jobs look: recent enough to act on.
+SLOW_WINDOW = timedelta(days=14)
+#: The fewest successful runs a job needs to be ranked, so one long run is not taken for a
+#: slow job.
+SLOW_MIN_RUNS = 3
+#: Events whose runs are the repository's own CI, scheduled jobs included; Dependabot's update
+#: and dependency-graph jobs (``dynamic``) run on GitHub's account, not the plan's minutes.
+OWN_EVENTS = CI_EVENTS | {"schedule", "workflow_dispatch", "workflow_run", "release"}
 #: The conclusions that say nothing about whether CI works.
 NEUTRAL = {"cancelled", "skipped", "neutral", "stale"}
 
@@ -117,16 +130,19 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
     job_times: dict[tuple[str, str, str], list[int]] = defaultdict(list)
     runner_use: dict[str, list[int]] = defaultdict(list)
     for run in runs:
+        if run.event not in OWN_EVENTS:
+            continue
         for job in run.jobs:
             if job.duration is None:
                 continue
             runner_use[job.runner].append(job.duration)
-            if job.conclusion == "success":
+            if job.conclusion == "success" and run.created_at >= now - SLOW_WINDOW:
                 job_times[(run.repo.name, run.name, job.name)].append(job.duration)
     slowest = sorted(
         (
             SlowJob(repo=r, workflow=w, job=j, p50=int(median(times)), runs=len(times))
             for (r, w, j), times in job_times.items()
+            if len(times) >= SLOW_MIN_RUNS
         ),
         key=lambda job: (-job.p50, job.repo, job.workflow, job.job),
     )[:10]
@@ -141,8 +157,15 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
         days[run.created_at.astimezone(zone).date().isoformat()].append(run)
 
     running = [run for run in runs if run.status != "completed"]
-    recent_jobs = [job for run in runs if run.created_at >= week for job in run.jobs]
+    recent_jobs = [
+        job
+        for run in runs
+        if run.created_at >= week and run.event in OWN_EVENTS
+        for job in run.jobs
+    ]
+    usage = await _usage(db, now, include_forks)
     return CiOut(
+        usage=usage,
         summary=CiSummary(
             runs_7d=sum(run.created_at >= week for run in runs),
             success_7d=success([run for run in runs if run.created_at >= week]),
@@ -178,4 +201,36 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
             )
             for run in reversed(running)
         ],
+    )
+
+
+async def _usage(db: DbDep, now, include_forks: bool) -> UsageOut | None:
+    """The month's bill, or None before the billing job has read any of it. Forks are left out
+    of it too when asked, as everywhere else on the page."""
+    items = list(
+        (await db.execute(select(UsageItem).where(UsageItem.month == month_key(now)))).scalars()
+    )
+    if not items:
+        return None
+    repos = list((await db.execute(select(Repo))).scalars())
+    if not include_forks:
+        forks = {repo.name for repo in repos if repo.fork}
+        items = [item for item in items if item.repo not in forks]
+    month = summarize(items, {repo.name for repo in repos if repo.private}, now)
+    allowance = (await features.load(db))["rule.actions_spend"].params
+    return UsageOut(
+        month=month.month,
+        days_elapsed=month.days_elapsed,
+        days_in_month=month.days_in_month,
+        runners=[
+            UsageRunner(sku=r.sku, minutes=r.minutes, billable=r.billable) for r in month.runners
+        ],
+        billable=month.billable,
+        forecast=month.forecast,
+        included_minutes=allowance["included_minutes"],
+        public_minutes=month.public_minutes,
+        storage_gb=month.storage_gb,
+        included_storage_gb=allowance["included_storage_mb"] / 1000,
+        net=month.net,
+        gross=month.gross,
     )

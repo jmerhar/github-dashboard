@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The month's Actions minutes on the CI page, read from GitHub's billing: private
+  repositories' minutes counted as GitHub prices them, against the plan's allowance, with a
+  forecast, storage and what is charged; and an Actions spend alert.
+- Each finding is labelled by what it is about, and the Attention page filters by it.
+
+### Changed
+
+- The Pull requests page lists what needs the owner first, then what waits on something
+  else, then what merges automatically, each with who opened it and why.
+- Forks are shown or hidden from a "Show forks" switch in the header.
+- The slowest jobs are the median of the last 14 days' successful runs, with three runs at
+  least, and leave Dependabot's own jobs out, as do the runner minutes.
+- A schedule counts as overdue only once its last time is a day past (a setting), since GitHub
+  starts scheduled runs hours late when busy.
+- Job timings are read newest first.
+
 ## 0.3.2 — 2026-12-07
 
 ### Changed

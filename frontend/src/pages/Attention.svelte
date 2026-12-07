@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import Activity from "@lucide/svelte/icons/activity";
+  import Bot from "@lucide/svelte/icons/bot";
+  import CircleDollarSign from "@lucide/svelte/icons/circle-dollar-sign";
+  import FolderGit from "@lucide/svelte/icons/folder-git-2";
+  import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
+  import Workflow from "@lucide/svelte/icons/workflow";
+  import { onMount, type Component } from "svelte";
   import type { Api, FindingItem, Findings } from "../lib/api";
   import { errorMessage } from "../lib/errors";
   import { day, moment, relative } from "../lib/format";
@@ -18,8 +24,10 @@
   } = $props();
 
   let loaded = $state<Findings | null>(null);
-  /** The findings shown: those of forks left out while forks are hidden. */
-  const findings = $derived(
+  /** The category shown, or every one. */
+  let category = $state<string>("all");
+  /** The findings that count: those of forks left out while forks are hidden. */
+  const counted = $derived(
     loaded
       ? {
           open: withoutHiddenForks(loaded.open),
@@ -28,9 +36,31 @@
         }
       : null,
   );
+  const inCategory = (finding: FindingItem) => category === "all" || finding.category === category;
+  /** The findings shown: those counted, of the category chosen. */
+  const findings = $derived(
+    counted
+      ? {
+          open: counted.open.filter(inCategory),
+          muted: counted.muted.filter(inCategory),
+          resolved: counted.resolved.filter(inCategory),
+        }
+      : null,
+  );
   $effect(() => {
-    if (findings) onCount(findings.open.length);
+    if (counted) onCount(counted.open.length);
   });
+
+  /** Each category, with its name and icon: identity, not state, so in neutral colours. */
+  const categories: [string, () => string, Component][] = [
+    ["ci", m.category_ci, Workflow],
+    ["pulls", m.category_pulls, GitPullRequest],
+    ["dependabot", m.category_dependabot, Bot],
+    ["repos", m.category_repos, FolderGit],
+    ["spend", m.category_spend, CircleDollarSign],
+    ["collector", m.category_collector, Activity],
+  ];
+  const categoryOf = (key: string | null) => categories.find(([value]) => value === key);
   let error = $state("");
 
   const groups: ["urgent" | "warn" | "info", () => string][] = [
@@ -62,11 +92,24 @@
   onMount(load);
 </script>
 
+{#snippet categoryTag(key: string | null)}
+  {@const kind = categoryOf(key)}
+  <span class="category">
+    {#if kind}
+      {@const Icon = kind[2]}
+      <Icon size={13} aria-hidden="true" />{kind[1]()}
+    {:else}
+      {m.category_other()}
+    {/if}
+  </span>
+{/snippet}
+
 {#snippet item(finding: FindingItem, hidden: boolean)}
   <li class="finding">
     <div class="what">
       <span class="badge {tone[finding.severity]}">{groups.find(([key]) => key === finding.severity)![1]()}</span>
       <span class="headline">
+        {@render categoryTag(finding.category ?? null)}
         {#if finding.repo}<strong>{finding.repo}</strong>{/if}
         {#if finding.url}
           <a href={finding.url} target="_blank" rel="noopener">{finding.title}</a>
@@ -103,7 +146,20 @@
 
 <h1>{m.attention_title()}</h1>
 {#if error}<p role="alert">{error}</p>{/if}
-{#if findings}
+{#if findings && counted}
+  <div class="segments chips" role="group" aria-label={m.category_label()}>
+    <button type="button" aria-pressed={category === "all"} onclick={() => (category = "all")}>
+      {m.filter_all()} <span class="count">{counted.open.length}</span>
+    </button>
+    {#each categories as [value, label, Icon] (value)}
+      {@const count = counted.open.filter((finding) => finding.category === value).length}
+      {#if count}
+        <button type="button" aria-pressed={category === value} onclick={() => (category = value)}>
+          <Icon size={14} aria-hidden="true" />{label()} <span class="count">{count}</span>
+        </button>
+      {/if}
+    {/each}
+  </div>
   {#if findings.open.length === 0}
     <div class="all-clear card">
       <strong>{m.attention_clear()}</strong>

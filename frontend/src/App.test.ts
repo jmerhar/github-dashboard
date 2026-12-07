@@ -96,7 +96,7 @@ describe("starting", () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it("hides forks everywhere from the account's menu, and remembers it", async () => {
+  it("hides forks everywhere from the header's switch, and remembers it", async () => {
     const { api } = fakeApi({
       "GET /setup": { required: false },
       "GET /auth/me": ME,
@@ -105,12 +105,14 @@ describe("starting", () => {
     });
     render(App, { api, authenticator: fakeAuthenticator() });
     expect(await screen.findByRole("link", { name: "upstream" })).toBeInTheDocument();
+    const toggle = screen.getByRole("switch", { name: "Show forks" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
 
-    await openMenu("Ana");
-    await fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    await fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(screen.queryByRole("link", { name: "upstream" })).not.toBeInTheDocument();
     expect(localStorage.getItem("github-dashboard:hide-forks")).toBe("1");
-    await fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await fireEvent.click(toggle);
     expect(await screen.findByRole("link", { name: "upstream" })).toBeInTheDocument();
   });
 

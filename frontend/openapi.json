@@ -35,6 +35,16 @@
           "summary": {
             "$ref": "#/components/schemas/CiSummary"
           },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "workflows": {
             "items": {
               "$ref": "#/components/schemas/WorkflowStats"
@@ -45,6 +55,7 @@
         },
         "required": [
           "summary",
+          "usage",
           "workflows",
           "slowest_jobs",
           "runners",
@@ -230,6 +241,17 @@
               }
             ],
             "title": "Acknowledged At"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "detail": {
             "title": "Detail",
@@ -674,6 +696,10 @@
       "PullOut": {
         "description": "An open pull request on the PRs page.",
         "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
           "author": {
             "anyOf": [
               {
@@ -724,6 +750,10 @@
             "title": "Number",
             "type": "integer"
           },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
           "repo": {
             "title": "Repo",
             "type": "string"
@@ -766,7 +796,9 @@
           "updated_at",
           "group",
           "fork",
-          "verdict"
+          "verdict",
+          "action",
+          "reason"
         ],
         "title": "PullOut",
         "type": "object"
@@ -1289,6 +1321,101 @@
           "jobs"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "UsageOut": {
+        "description": "GitHub Actions' bill for the month so far, against the plan's allowance.",
+        "properties": {
+          "billable": {
+            "title": "Billable",
+            "type": "number"
+          },
+          "days_elapsed": {
+            "title": "Days Elapsed",
+            "type": "number"
+          },
+          "days_in_month": {
+            "title": "Days In Month",
+            "type": "integer"
+          },
+          "forecast": {
+            "title": "Forecast",
+            "type": "number"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "number"
+          },
+          "included_minutes": {
+            "title": "Included Minutes",
+            "type": "integer"
+          },
+          "included_storage_gb": {
+            "title": "Included Storage Gb",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "number"
+          },
+          "public_minutes": {
+            "title": "Public Minutes",
+            "type": "number"
+          },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRunner"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
+          "storage_gb": {
+            "title": "Storage Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "month",
+          "days_elapsed",
+          "days_in_month",
+          "runners",
+          "billable",
+          "forecast",
+          "included_minutes",
+          "public_minutes",
+          "storage_gb",
+          "included_storage_gb",
+          "net",
+          "gross"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
+      "UsageRunner": {
+        "properties": {
+          "billable": {
+            "title": "Billable",
+            "type": "number"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "minutes",
+          "billable"
+        ],
+        "title": "UsageRunner",
         "type": "object"
       },
       "ValidationError": {
@@ -2202,7 +2329,7 @@
     },
     "/api/pulls": {
       "get": {
-        "description": "Every open pull request of a repository that is not archived, the oldest first.",
+        "description": "Every open pull request of a repository that is not archived: those waiting on the owner\nfirst, then those waiting on something else, then those the merge job will merge; the\noldest first within each.",
         "operationId": "list_pulls_api_pulls_get",
         "responses": {
           "200": {

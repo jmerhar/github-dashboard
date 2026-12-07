@@ -451,7 +451,9 @@ export interface paths {
         };
         /**
          * List Pulls
-         * @description Every open pull request of a repository that is not archived, the oldest first.
+         * @description Every open pull request of a repository that is not archived: those waiting on the owner
+         *     first, then those waiting on something else, then those the merge job will merge; the
+         *     oldest first within each.
          */
         get: operations["list_pulls_api_pulls_get"];
         put?: never;
@@ -568,6 +570,7 @@ export interface components {
             /** Slowest Jobs */
             slowest_jobs: components["schemas"]["SlowJob"][];
             summary: components["schemas"]["CiSummary"];
+            usage: components["schemas"]["UsageOut"] | null;
             /** Workflows */
             workflows: components["schemas"]["WorkflowStats"][];
         };
@@ -629,6 +632,8 @@ export interface components {
         FindingOut: {
             /** Acknowledged At */
             acknowledged_at: string | null;
+            /** Category */
+            category?: string | null;
             /** Detail */
             detail: string;
             /**
@@ -808,6 +813,8 @@ export interface components {
          * @description An open pull request on the PRs page.
          */
         PullOut: {
+            /** Action */
+            action: string;
             /** Author */
             author: string | null;
             /** Check State */
@@ -827,6 +834,8 @@ export interface components {
             labels: string[];
             /** Number */
             number: number;
+            /** Reason */
+            reason: string;
             /** Repo */
             repo: string;
             /** Title */
@@ -1028,6 +1037,45 @@ export interface components {
             rate: components["schemas"]["RateOut"][];
             /** Token Expires At */
             token_expires_at: string | null;
+        };
+        /**
+         * UsageOut
+         * @description GitHub Actions' bill for the month so far, against the plan's allowance.
+         */
+        UsageOut: {
+            /** Billable */
+            billable: number;
+            /** Days Elapsed */
+            days_elapsed: number;
+            /** Days In Month */
+            days_in_month: number;
+            /** Forecast */
+            forecast: number;
+            /** Gross */
+            gross: number;
+            /** Included Minutes */
+            included_minutes: number;
+            /** Included Storage Gb */
+            included_storage_gb: number;
+            /** Month */
+            month: string;
+            /** Net */
+            net: number;
+            /** Public Minutes */
+            public_minutes: number;
+            /** Runners */
+            runners: components["schemas"]["UsageRunner"][];
+            /** Storage Gb */
+            storage_gb: number;
+        };
+        /** UsageRunner */
+        UsageRunner: {
+            /** Billable */
+            billable: number;
+            /** Minutes */
+            minutes: number;
+            /** Sku */
+            sku: string;
         };
         /** ValidationError */
         ValidationError: {
