@@ -357,6 +357,11 @@ class TestOverdue:
         ]
         assert rules.overdue(ctx(workflows=items), self.P) == []
 
+    def test_a_run_exactly_when_due_counts(self) -> None:
+        daily = flow(make_repo(), crons=["0 6 * * *"])
+        exactly = [run(datetime(2026, 12, 6, 6, tzinfo=UTC), event="schedule")]
+        assert rules.overdue(ctx(workflows=[daily], runs=exactly), self.P) == []
+
     def test_the_latest_scheduled_run_counts(self) -> None:
         repo = make_repo()
         daily = flow(repo, crons=["0 6 * * *"])
@@ -414,6 +419,10 @@ class TestFlaky:
         assert [(f.key, f.title) for f in found] == [
             ("flaky:app:1", "CI passed only on a re-run 2 times")
         ]
+
+    def test_runs_that_passed_first_time_do_not_count(self) -> None:
+        first_time = [run(NOW - timedelta(days=d)) for d in (1, 2, 3)]
+        assert rules.flaky(ctx([make_repo()], runs=first_time), self.P) == []
 
     def test_one_rerun_failed_reruns_and_archived_repositories_are_left_alone(self) -> None:
         once = [run(NOW - timedelta(days=1), attempt=2)]
