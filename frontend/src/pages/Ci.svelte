@@ -125,7 +125,9 @@
         </g>
       {/each}
     </svg>
-    <div class="axis"><small class="muted">{day(ci.per_day[0]!.date + "T12:00:00Z")}</small><small class="muted">{m.ci_today()}</small></div>
+    {#if ci.per_day.length}
+      <div class="axis"><small class="muted">{day(ci.per_day[0]!.date + "T12:00:00Z")}</small><small class="muted">{m.ci_today()}</small></div>
+    {/if}
   </section>
 
   <div class="toolbar">
