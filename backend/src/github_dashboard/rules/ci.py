@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..ci_state import effective
 from . import Context, Finding
 
 FAILED = {"FAILURE", "ERROR"}
 
 
 def failing(ctx: Context, _params: dict[str, Any]) -> list[Finding]:
-    """Urgent: the default branch's head commit has failing checks."""
+    """Urgent: the default branch's head commit has failing checks, or failing runs where it
+    has no checks at all."""
     return [
         Finding(
             key=f"ci_failing:{repo.name}",
@@ -22,5 +24,6 @@ def failing(ctx: Context, _params: dict[str, Any]) -> list[Finding]:
             url=f"{repo.url}/commits/{repo.default_branch}",
         )
         for repo in ctx.repos
-        if not repo.archived and repo.ci_state in FAILED
+        if not repo.archived
+        and effective(repo.ci_state, repo.id, repo.head_sha, ctx.runs) in FAILED
     ]

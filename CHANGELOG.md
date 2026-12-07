@@ -11,6 +11,13 @@
 - Rules for a disabled workflow, a scheduled workflow that stopped running, CI getting slower,
   and CI that passes only on a re-run.
 
+### Fixed
+
+- A commit whose CI failed before starting (a startup failure, as during a GitHub Actions
+  outage) showed as having no checks, since such a failure leaves none behind. A commit without
+  a combined check state now takes it from its push and pull-request runs, on the
+  Repositories and Pull requests pages and in the rules.
+
 ## 0.2.0 — 2026-12-07
 
 ### Added

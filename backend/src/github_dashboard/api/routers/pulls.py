@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ... import features
-from ...models import Repo
+from ...ci_state import effective
+from ...models import Repo, WorkflowRun
 from ...rules import is_dependabot
 from ...rules.dependabot import no_checks_repos, verdict
 from ..deps import DbDep, ServicesDep, get_session, require_feature
@@ -27,9 +28,21 @@ async def list_pulls(db: DbDep, services: ServicesDep) -> list[PullOut]:
     rows = await db.execute(
         select(Repo).where(Repo.archived.is_(False)).options(selectinload(Repo.pull_requests))
     )
+    repos = list(rows.scalars())
+    unchecked = [p.head_sha for r in repos for p in r.pull_requests if p.check_state is None]
+    runs = (
+        list(
+            (
+                await db.execute(select(WorkflowRun).where(WorkflowRun.head_sha.in_(unchecked)))
+            ).scalars()
+        )
+        if unchecked
+        else []
+    )
     pulls = []
-    for repo in rows.scalars():
+    for repo in repos:
         for pull in repo.pull_requests:
+            state = effective(pull.check_state, repo.id, pull.head_sha, runs)
             dependabot = is_dependabot(pull.author)
             if dependabot:
                 group = "dependabot"
@@ -48,11 +61,11 @@ async def list_pulls(db: DbDep, services: ServicesDep) -> list[PullOut]:
                     author=pull.author,
                     draft=pull.draft,
                     labels=pull.labels,
-                    check_state=pull.check_state,
+                    check_state=state,
                     created_at=pull.created_at,
                     updated_at=pull.updated_at,
                     group=group,
-                    verdict=verdict(pull, expected_none, repo.name) if dependabot else None,
+                    verdict=verdict(pull, expected_none, repo.name, state) if dependabot else None,
                 )
             )
     return sorted(pulls, key=lambda pull: (pull.created_at, pull.repo, pull.number))

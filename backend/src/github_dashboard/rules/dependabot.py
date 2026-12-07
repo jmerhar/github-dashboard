@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
+from ..ci_state import effective
 from ..models import PullRequest, Repo
 from . import Context, Finding, days, is_dependabot
 
@@ -19,20 +20,22 @@ HOLD_LABEL = "hold"
 Verdict = Literal["merge", "pending", "failing", "majors", "held", "no_checks"]
 
 
-def verdict(pull: PullRequest, no_checks: set[str], repo: str) -> Verdict:
+def verdict(pull: PullRequest, no_checks: set[str], repo: str, state: str | None = None) -> Verdict:
     """What a daily merge job does with a Dependabot pull request: merge it once green, or leave
     it, and why. A held pull request is never merged, a ``-majors`` group waits for a hand
     migration, and one with no checks at all is not taken for green unless its repository is
-    one where no checks are expected."""
+    one where no checks are expected. ``state`` is the head commit's CI state when known
+    better than the stored one, such as from its runs."""
+    state = state if state is not None else pull.check_state
     if HOLD_LABEL in pull.labels:
         return "held"
     if MAJORS.search(pull.title):
         return "majors"
-    if pull.check_state in {"FAILURE", "ERROR"}:
+    if state in {"FAILURE", "ERROR"}:
         return "failing"
-    if pull.check_state in {"PENDING", "EXPECTED"}:
+    if state in {"PENDING", "EXPECTED"}:
         return "pending"
-    if pull.check_state is None and repo not in no_checks:
+    if state is None and repo not in no_checks:
         return "no_checks"
     return "merge"
 
@@ -114,7 +117,8 @@ def stuck(ctx: Context, params: dict[str, Any]) -> list[Finding]:
         if not _watched(repo, params):
             continue
         for pull in _open_dependabot(repo):
-            outcome = verdict(pull, expected_none, repo.name)
+            state = effective(pull.check_state, repo.id, pull.head_sha, ctx.runs)
+            outcome = verdict(pull, expected_none, repo.name, state)
             if outcome == "merge":
                 continue
             if outcome == "pending" and days(ctx.now - pull.created_at) < params["pending_days"]:

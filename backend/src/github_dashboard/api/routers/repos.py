@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from ...models import PullRequest, Repo
+from ...ci_state import effective
+from ...models import PullRequest, Repo, WorkflowRun
 from ..deps import DbDep, ServicesDep, get_session, require_feature
 from ..schemas import PullCounts, RepoOut
 
@@ -25,15 +26,29 @@ DEPENDABOT = {"dependabot", "dependabot[bot]"}
 
 @router.get("")
 async def list_repos(db: DbDep, services: ServicesDep) -> list[RepoOut]:
-    """Every repository the last sync saw, by name."""
+    """Every repository the last sync saw, by name. A head commit without checks takes its CI
+    state from its workflow runs."""
     rows = await db.execute(
         select(Repo).options(selectinload(Repo.pull_requests)).order_by(Repo.name)
     )
+    repos = list(rows.scalars())
+    unchecked = [repo.head_sha for repo in repos if repo.ci_state is None and repo.head_sha]
+    runs = (
+        list(
+            (
+                await db.execute(select(WorkflowRun).where(WorkflowRun.head_sha.in_(unchecked)))
+            ).scalars()
+        )
+        if unchecked
+        else []
+    )
     owner = (services.settings.github_owner or "").lower()
-    return [_out(repo, owner) for repo in rows.scalars()]
+    return [
+        _out(repo, owner, effective(repo.ci_state, repo.id, repo.head_sha, runs)) for repo in repos
+    ]
 
 
-def _out(repo: Repo, owner: str) -> RepoOut:
+def _out(repo: Repo, owner: str, ci_state: str | None) -> RepoOut:
     """A repository's row, with its pull requests counted and its alerts pause date."""
     return RepoOut(
         name=repo.name,
@@ -51,7 +66,7 @@ def _out(repo: Repo, owner: str) -> RepoOut:
         default_branch=repo.default_branch,
         head_sha=repo.head_sha,
         head_at=repo.head_at,
-        ci_state=repo.ci_state,
+        ci_state=ci_state,
         release_tag=repo.release_tag,
         release_at=repo.release_at,
         pulls=count_pulls(repo.pull_requests, owner),
