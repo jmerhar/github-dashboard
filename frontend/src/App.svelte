@@ -19,6 +19,7 @@
   import { errorMessage } from "./lib/errors";
   import { memory } from "./lib/passkeys";
   import ForksSwitch from "./lib/ForksSwitch.svelte";
+  import { keepFresh } from "./lib/refresh";
   import { preferences, withoutHiddenForks } from "./lib/preferences.svelte";
   import { chooseTheme, type Theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
@@ -83,10 +84,14 @@
   /** The feature switches, which decide the pages offered. */
   async function loadFeatures(): Promise<void> {
     features = await api.features();
-    if (enabled("page.attention")) {
-      const listed = await api.findings().catch(() => null);
-      openFindings = listed ? withoutHiddenForks(listed.open).length : null;
-    }
+    await countFindings();
+  }
+
+  /** The open findings for the navigation's badge, while the Attention page is on. */
+  async function countFindings(): Promise<void> {
+    if (!enabled("page.attention")) return;
+    const listed = await api.findings().catch(() => null);
+    openFindings = listed ? withoutHiddenForks(listed.open).length : null;
   }
 
   async function loggedIn(): Promise<void> {
@@ -127,7 +132,11 @@
     const follow = () => (asked = pageOf(location.hash));
     addEventListener("hashchange", follow);
     void start();
-    return () => removeEventListener("hashchange", follow);
+    const stop = keepFresh(() => (stage === "ready" ? countFindings() : undefined));
+    return () => {
+      removeEventListener("hashchange", follow);
+      stop();
+    };
   });
 </script>
 

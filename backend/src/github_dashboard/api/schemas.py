@@ -213,7 +213,8 @@ class PullOut(BaseModel):
     check_state: str | None
     created_at: datetime
     updated_at: datetime
-    #: ``review`` (someone else's), ``mine``, ``dependabot``, or ``bot`` (another bot's).
+    #: ``review`` (someone else's), ``mine``, ``dependabot``, ``bot`` (another bot's), or
+    #: ``elsewhere`` (the owner's, on someone else's repository).
     group: str
     #: Whether its repository is a fork.
     fork: bool
@@ -224,7 +225,8 @@ class PullOut(BaseModel):
     #: running, a draft, a hold), ``automatic`` when the merge job will merge it.
     action: str
     #: Why: ``review``, ``ready``, ``fix_checks``, ``migrate``, ``no_checks``, ``checks_running``,
-    #: ``draft``, ``held``, ``fork`` or ``auto_merge``.
+    #: ``draft``, ``held``, ``fork``, ``auto_merge``, and for the owner's on others'
+    #: repositories ``changes_requested``, ``approved`` or ``awaiting_review``.
     reason: str
 
 
@@ -265,6 +267,8 @@ class WorkflowStats(BaseModel):
 
 class SlowJob(BaseModel):
     repo: str
+    #: Whether its repository is private, so its minutes count against the plan's allowance.
+    private: bool
     workflow: str
     job: str
     p50: int

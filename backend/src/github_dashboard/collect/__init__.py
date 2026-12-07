@@ -147,8 +147,10 @@ class Collector:
         owner = self.settings.github_owner
         nodes = await repos.fetch(self.github, owner)
         closed = await repos.fetch_dependabot_closed(self.github, owner)
+        external = await repos.fetch_external(self.github, owner)
         async with session_scope(self.sessionmaker) as db:
             await repos.store(db, nodes, closed)
+            await repos.store_external(db, external)
 
     async def _workflows(self) -> None:
         assert self.github is not None and self.settings.github_owner

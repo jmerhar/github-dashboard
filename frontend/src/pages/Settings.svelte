@@ -20,6 +20,7 @@
   import type { Api, Feature, Status } from "../lib/api";
   import { errorMessage } from "../lib/errors";
   import { day, moment, relative } from "../lib/format";
+  import { keepFresh } from "../lib/refresh";
 
   let {
     api,
@@ -105,7 +106,17 @@
     void save(feature, feature.enabled, { ...feature.params, [name]: value });
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    // Only the status is read again: re-reading the switches could undo an edit under way.
+    return keepFresh(async () => {
+      try {
+        status = await api.status();
+      } catch (failure) {
+        error = errorMessage(failure);
+      }
+    });
+  });
 </script>
 
 <h1>{m.settings_title()}</h1>
@@ -115,7 +126,7 @@
   <section class="card">
     <header class="card-head">
       <h2>{m.status_title()}</h2>
-      <button type="button" onclick={refresh} disabled={refreshing}>
+      <button type="button" onclick={refresh} disabled={refreshing} title={m.refresh_help()}>
         {refreshing ? m.refreshing() : m.refresh()}
       </button>
     </header>

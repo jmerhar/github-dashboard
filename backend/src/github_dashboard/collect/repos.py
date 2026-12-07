@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..github.client import GitHub
-from ..models import PullRequest, Repo, utcnow
+from ..models import ExternalPull, PullRequest, Repo, utcnow
 
 #: Repositories per page; each costs about one point of the GraphQL rate limit.
 PAGE_SIZE = 25
@@ -64,6 +64,22 @@ query($q: String!) {
 """
 
 
+#: The owner's open pull requests on repositories they do not own.
+EXTERNAL = """
+query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes {
+      ... on PullRequest {
+        number title url isDraft createdAt updatedAt reviewDecision
+        repository { nameWithOwner }
+        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      }
+    }
+  }
+}
+"""
+
+
 class OwnerNotFound(Exception):
     """GitHub knows no account or organisation by the configured name."""
 
@@ -105,6 +121,33 @@ async def fetch_dependabot_closed(github: GitHub, owner: str) -> dict[str, datet
         if at is not None and (name not in closed or at > closed[name]):
             closed[name] = at
     return closed
+
+
+async def fetch_external(github: GitHub, owner: str) -> list[dict[str, Any]]:
+    """The owner's open pull requests on others' repositories that are not archived."""
+    query = f"is:pr is:open author:{owner} -user:{owner} archived:false"
+    data = await github.graphql(EXTERNAL, {"q": query})
+    return [node for node in data["search"]["nodes"] if node]
+
+
+async def store_external(db: AsyncSession, nodes: list[dict[str, Any]]) -> None:
+    """Replace the stored pull requests on others' repositories with ``nodes``."""
+    await db.execute(delete(ExternalPull))
+    for node in nodes:
+        commits = node["commits"]["nodes"]
+        db.add(
+            ExternalPull(
+                repo=node["repository"]["nameWithOwner"],
+                number=node["number"],
+                title=node["title"],
+                url=node["url"],
+                draft=node["isDraft"],
+                review=node["reviewDecision"],
+                check_state=_rollup(commits[0]["commit"]) if commits else None,
+                created_at=_time(node["createdAt"]),
+                updated_at=_time(node["updatedAt"]),
+            )
+        )
 
 
 async def store(

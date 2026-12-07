@@ -535,6 +535,7 @@ class TestCiPage:
         )
         assert page["slowest_jobs"][0] == {
             "repo": "app",
+            "private": False,
             "workflow": "CI",
             "job": "build",
             "p50": 120,
@@ -712,6 +713,13 @@ async def test_slowest_jobs_weigh_each_jobs_latest_runs_whenever_they_were(
     page = (await client.get("/api/ci")).json()
 
     assert page["slowest_jobs"] == [
-        {"repo": "app", "workflow": "Release", "job": "publish", "p50": 600, "runs": 3},
-        {"repo": "app", "workflow": "CI", "job": "build", "p50": 120, "runs": 10},
+        {
+            "repo": "app",
+            "private": False,
+            "workflow": "Release",
+            "job": "publish",
+            "p50": 600,
+            "runs": 3,
+        },
+        {"repo": "app", "private": False, "workflow": "CI", "job": "build", "p50": 120, "runs": 10},
     ]

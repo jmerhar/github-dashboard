@@ -49,7 +49,7 @@ const DATA: CiData = {
       recent: [point("success")],
     },
   ],
-  slowest_jobs: [{ repo: "app", workflow: "CI", job: "test", p50: 300, runs: 9 }],
+  slowest_jobs: [{ repo: "app", private: true, workflow: "CI", job: "test", p50: 300, runs: 9 }],
   runners: [
     { runner: "linux", minutes: 400, jobs: 50 },
     { runner: "macos", minutes: 20, jobs: 2 },
@@ -82,7 +82,9 @@ describe("Ci", () => {
     expect(within(nightly).getByText("disabled")).toBeInTheDocument();
     expect(within(nightly).getAllByText("–").length).toBeGreaterThan(0);
 
-    expect(screen.getByRole("heading", { name: "Slowest jobs" }).closest("section")).toHaveTextContent("test5 min 00 s9 runs");
+    const slowest = screen.getByRole("heading", { name: "Slowest jobs" }).closest("section")!;
+    expect(slowest).toHaveTextContent("test5 min 00 s9 runs");
+    expect(within(slowest).getByText("private")).toHaveAttribute("title", expect.stringMatching(/monthly allowance/));
     expect(screen.getByText(/Not read from GitHub's billing yet/)).toBeInTheDocument();
     expect(screen.getByText("today")).toBeInTheDocument();
   });

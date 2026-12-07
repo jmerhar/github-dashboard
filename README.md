@@ -28,13 +28,17 @@ lives in `./data`.
   state, open pull requests (Dependabot's, the owner's, everyone else's), open issues, last
   push, the date GitHub pauses Dependabot alerts (a year after the last push), and the latest
   release.
-- **Pull requests:** every open one, in three sections: those that need the owner (to review,
-  merge, fix or migrate), those waiting on something else, and Dependabot's that a daily merge
-  job will merge; each says who opened it and why it is where it is.
+- **Pull requests:** every open one, and the owner's own on others' repositories, in three
+  sections: those that need the owner (to review, merge, fix, migrate, or answer requested
+  changes), those waiting on something else, and Dependabot's that a daily merge job will
+  merge; each says who opened it and why it is where it is.
 - **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
   waiting for a runner and its latest runs; runs per day, what is running now, the slowest jobs
-  (the median of each job's latest ten successful runs), and the month's Actions minutes against the
+  (the median of each job's latest ten successful runs, private repositories marked), and the month's Actions minutes against the
   plan's allowance, with a forecast and what GitHub charges.
+Every page reads its data again each minute while it is in view, and when it comes back into
+view.
+
 - **Show forks:** a switch in the header, kept per browser, leaves forks and everything about
   them out of every page, the CI page's totals and charts included.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
@@ -49,7 +53,7 @@ lives in `./data`.
 | Collector health | urgent | a job has failed for an hour, a rate limit is spent, or the token expires within 14 days |
 | Dependabot pause | warning, then urgent | no Dependabot pull request merged or closed for 30 days (urgent from 75); GitHub pauses version updates at 90 |
 | Dependabot left open | warning | a Dependabot pull request a merge job leaves: labelled `hold`, a `-majors` group, failing, pending for two days, or without checks |
-| Pull requests waiting | warning | someone else's pull request, or one of the owner's open for 14 days |
+| Pull requests waiting | warning | someone else's pull request, one of the owner's open for 14 days, or one of the owner's on someone else's repository with changes requested or failing checks |
 | Idle repositories | info | no push for a year |
 | Workflow disabled | urgent, or warning | GitHub disabled a workflow for inactivity (urgent), or someone disabled it |
 | Schedule overdue | urgent | a scheduled workflow has not run since its cron last fired more than 24 hours ago (GitHub starts scheduled runs hours late when busy) |

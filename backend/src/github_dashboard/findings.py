@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 from . import features
 from .billing import month_key
 from .github.client import GitHub
-from .models import Finding, Repo, SyncState, UsageItem, Workflow, WorkflowRun
+from .models import ExternalPull, Finding, Repo, SyncState, UsageItem, Workflow, WorkflowRun
 from .rules import SEVERITIES, Context, all_rules
 from .rules import Finding as Found
 
@@ -45,6 +45,7 @@ async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | 
     workflows = await db.execute(select(Workflow).options(selectinload(Workflow.repo)))
     runs = await db.execute(select(WorkflowRun).where(WorkflowRun.created_at >= now - RUNS_WINDOW))
     usage = await db.execute(select(UsageItem).where(UsageItem.month == month_key(now)))
+    external = await db.execute(select(ExternalPull))
     return Context(
         now=now,
         owner=owner,
@@ -56,6 +57,7 @@ async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | 
         workflows=list(workflows.scalars()),
         runs=list(runs.scalars()),
         usage=list(usage.scalars()),
+        external=list(external.scalars()),
     )
 
 

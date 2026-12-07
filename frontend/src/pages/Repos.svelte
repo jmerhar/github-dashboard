@@ -49,6 +49,7 @@
   import { errorMessage } from "../lib/errors";
   import { day, daysUntil, moment, relative } from "../lib/format";
   import { preferences } from "../lib/preferences.svelte";
+  import { keepFresh } from "../lib/refresh";
   import { m } from "../paraglide/messages.js";
 
   let { api, now = () => Date.now() }: { api: Api; now?: () => number } = $props();
@@ -91,7 +92,10 @@
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    return keepFresh(load);
+  });
 </script>
 
 <h1>{m.repos_title()}</h1>

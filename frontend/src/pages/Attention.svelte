@@ -9,6 +9,7 @@
   import type { Api, FindingItem, Findings } from "../lib/api";
   import { errorMessage } from "../lib/errors";
   import { day, moment, relative } from "../lib/format";
+  import { keepFresh } from "../lib/refresh";
   import { withoutHiddenForks } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
 
@@ -89,7 +90,10 @@
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    void load();
+    return keepFresh(load);
+  });
 </script>
 
 {#snippet categoryTag(key: string | null)}
@@ -137,9 +141,9 @@
         {#if hidden}
           <button type="button" class="secondary small" onclick={() => act(() => api.restore(finding.id))}>{m.finding_restore()}</button>
         {:else}
-          <button type="button" class="secondary small" onclick={() => act(() => api.snooze(finding.id, 7))}>{m.finding_snooze_week()}</button>
-          <button type="button" class="secondary small" onclick={() => act(() => api.snooze(finding.id, 30))}>{m.finding_snooze_month()}</button>
-          <button type="button" class="secondary small" onclick={() => act(() => api.acknowledge(finding.id))}>{m.finding_acknowledge()}</button>
+          <button type="button" class="secondary small" title={m.finding_snooze_help()} onclick={() => act(() => api.snooze(finding.id, 7))}>{m.finding_snooze_week()}</button>
+          <button type="button" class="secondary small" title={m.finding_snooze_help()} onclick={() => act(() => api.snooze(finding.id, 30))}>{m.finding_snooze_month()}</button>
+          <button type="button" class="secondary small" title={m.finding_acknowledge_help()} onclick={() => act(() => api.acknowledge(finding.id))}>{m.finding_acknowledge()}</button>
         {/if}
       </div>
     {/if}

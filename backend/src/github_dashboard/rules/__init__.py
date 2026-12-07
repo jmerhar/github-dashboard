@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from ..github.client import RateLimit
-from ..models import Repo, SyncState, UsageItem, Workflow, WorkflowRun
+from ..models import ExternalPull, Repo, SyncState, UsageItem, Workflow, WorkflowRun
 
 Severity = Literal["urgent", "warn", "info"]
 #: The order findings are listed and digested in.
@@ -53,6 +53,8 @@ class Context:
     runs: list[WorkflowRun] = field(default_factory=list)
     #: This month's billing usage.
     usage: list[UsageItem] = field(default_factory=list)
+    #: The owner's open pull requests on others' repositories.
+    external: list[ExternalPull] = field(default_factory=list)
 
 
 Rule = Callable[[Context, dict[str, Any]], list[Finding]]

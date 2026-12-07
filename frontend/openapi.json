@@ -1215,6 +1215,10 @@
             "title": "P50",
             "type": "integer"
           },
+          "private": {
+            "title": "Private",
+            "type": "boolean"
+          },
           "repo": {
             "title": "Repo",
             "type": "string"
@@ -1230,6 +1234,7 @@
         },
         "required": [
           "repo",
+          "private",
           "workflow",
           "job",
           "p50",
@@ -2329,7 +2334,7 @@
     },
     "/api/pulls": {
       "get": {
-        "description": "Every open pull request of a repository that is not archived: those waiting on the owner\nfirst, then those waiting on something else, then those the merge job will merge; the\noldest first within each.",
+        "description": "Every open pull request of a repository that is not archived, and the owner's on others'\nrepositories: those waiting on the owner first, then those waiting on something else, then\nthose the merge job will merge; the oldest first within each.",
         "operationId": "list_pulls_api_pulls_get",
         "responses": {
           "200": {

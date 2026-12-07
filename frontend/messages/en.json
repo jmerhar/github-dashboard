@@ -251,7 +251,7 @@
   "pulls_attention": "Needs you",
   "pulls_attention_help": "Waiting on you: to review, merge, fix or migrate.",
   "pulls_waiting": "Waiting",
-  "pulls_waiting_help": "Waiting on something else: checks running, a draft, a hold, or a fork's upstream.",
+  "pulls_waiting_help": "Waiting on something else: checks running, a draft, a hold, a fork's upstream, or another project's maintainers.",
   "pulls_automatic": "Merges automatically",
   "pulls_automatic_help": "Dependabot updates the daily merge job will merge, since their checks pass.",
   "col_author": "Opened by",
@@ -291,5 +291,14 @@
   "feature_rule_actions_spend_help": "Urgent when GitHub charges for Actions; a warning when minutes head past the allowance or storage passes it.",
   "param_included_minutes": "Included minutes",
   "param_included_storage_mb": "Included storage (MB)",
-  "param_grace_hours": "Grace (hours)"
+  "param_grace_hours": "Grace (hours)",
+  "reason_changes_requested": "changes requested",
+  "reason_approved": "approved: awaiting merge",
+  "reason_awaiting_review": "awaiting review",
+  "tag_elsewhere": "not yours",
+  "tag_elsewhere_help": "Your pull request on someone else's repository.",
+  "tag_private_help": "A private repository: its minutes count against the monthly allowance.",
+  "finding_snooze_help": "Hide it for this long; it comes back if it is still there then.",
+  "finding_acknowledge_help": "Hide it until it resolves or gets more serious; seen, nothing to do for now.",
+  "refresh_help": "Fetch everything from GitHub now, instead of waiting for each job's next turn."
 }

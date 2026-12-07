@@ -4,7 +4,7 @@
   /** Who opened a pull request, as the page labels it. */
   export function authorKind(pull: Pick<Pull, "group">): "dependabot" | "you" | "bot" | "person" {
     if (pull.group === "dependabot") return "dependabot";
-    if (pull.group === "mine") return "you";
+    if (pull.group === "mine" || pull.group === "elsewhere") return "you";
     return pull.group === "bot" ? "bot" : "person";
   }
 </script>
@@ -17,6 +17,7 @@
   import { errorMessage } from "../lib/errors";
   import { moment, relative } from "../lib/format";
   import { withoutHiddenForks } from "../lib/preferences.svelte";
+  import { keepFresh } from "../lib/refresh";
   import { m } from "../paraglide/messages.js";
   import { ciTone } from "./Repos.svelte";
 
@@ -44,14 +45,22 @@
     held: [m.reason_held, "none"],
     fork: [m.reason_fork, "none"],
     auto_merge: [m.reason_auto_merge, "pass"],
+    changes_requested: [m.reason_changes_requested, "running"],
+    approved: [m.reason_approved, "pass"],
+    awaiting_review: [m.reason_awaiting_review, "none"],
   };
 
-  onMount(async () => {
+  async function load(): Promise<void> {
     try {
       pulls = await api.pulls();
     } catch (failure) {
       error = errorMessage(failure);
     }
+  }
+
+  onMount(() => {
+    void load();
+    return keepFresh(load);
   });
 </script>
 
@@ -89,6 +98,7 @@
                   <td class="repo-cell">
                     <span class="repo-name">{pull.repo}</span>
                     {#if pull.fork}<span class="tag">{m.tag_fork()}</span>{/if}
+                    {#if pull.group === "elsewhere"}<span class="tag" title={m.tag_elsewhere_help()}>{m.tag_elsewhere()}</span>{/if}
                   </td>
                   <th scope="row" class="pull">
                     <a href={pull.url} target="_blank" rel="noopener">

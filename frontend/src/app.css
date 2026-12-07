@@ -462,3 +462,5 @@ table.workflows tbody th small { display: block; }
 .small { font-size: 0.8125rem; margin: 0.4rem 0 0.75rem; }
 .facts.compact { margin: 0.75rem 0; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .facts dd.over { color: var(--danger); }
+
+.tag.private { display: inline-flex; align-items: center; gap: 0.2rem; margin-left: 0.35rem; color: var(--warning); border-color: var(--warning); }

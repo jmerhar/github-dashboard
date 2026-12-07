@@ -451,9 +451,9 @@ export interface paths {
         };
         /**
          * List Pulls
-         * @description Every open pull request of a repository that is not archived: those waiting on the owner
-         *     first, then those waiting on something else, then those the merge job will merge; the
-         *     oldest first within each.
+         * @description Every open pull request of a repository that is not archived, and the owner's on others'
+         *     repositories: those waiting on the owner first, then those waiting on something else, then
+         *     those the merge job will merge; the oldest first within each.
          */
         get: operations["list_pulls_api_pulls_get"];
         put?: never;
@@ -1004,6 +1004,8 @@ export interface components {
             job: string;
             /** P50 */
             p50: number;
+            /** Private */
+            private: boolean;
             /** Repo */
             repo: string;
             /** Runs */

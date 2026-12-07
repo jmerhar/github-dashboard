@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- The owner's open pull requests on others' repositories, on the Pull requests page and as
+  findings when changes are requested or checks fail.
+- Every page reads its data again each minute while in view, and when it comes back into view.
+- The slowest jobs mark private repositories, whose minutes count against the allowance.
+- Snooze, Acknowledge and Refresh now say what they do when hovered.
+
 ### Changed
 
 - The slowest jobs weigh each job's latest ten successful runs, however long ago, so a slow job

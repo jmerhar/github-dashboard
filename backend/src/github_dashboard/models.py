@@ -29,6 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 __all__ = [
     "Base",
+    "ExternalPull",
     "Finding",
     "Passkey",
     "PullRequest",
@@ -147,6 +148,27 @@ class PullRequest(Base):
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
     repo: Mapped[Repo] = relationship(back_populates="pull_requests")
+
+
+class ExternalPull(Base):
+    """An open pull request the owner opened on someone else's repository; the set is replaced
+    on each sync."""
+
+    __tablename__ = "external_pull"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #: The repository, as ``owner/name``.
+    repo: Mapped[str] = mapped_column(String(200))
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(500))
+    url: Mapped[str] = mapped_column(String(300))
+    draft: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: GitHub's review decision: ``APPROVED``, ``CHANGES_REQUESTED``, ``REVIEW_REQUIRED``, or
+    #: None where the repository asks for none.
+    review: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    check_state: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 
 class SyncState(Base):

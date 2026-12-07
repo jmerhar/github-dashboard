@@ -207,20 +207,29 @@ async def _slowest(db: DbDep, include_forks: bool) -> list[SlowJob]:
     if not include_forks:
         conditions.append(Repo.fork.is_(False))
     rows = await db.execute(
-        select(Repo.name, WorkflowRun.name, WorkflowJob.name, WorkflowJob.duration)
+        select(Repo.name, Repo.private, WorkflowRun.name, WorkflowJob.name, WorkflowJob.duration)
         .join(WorkflowRun, WorkflowRun.id == WorkflowJob.run_id)
         .join(Repo, Repo.id == WorkflowRun.repo_id)
         .where(*conditions)
         .order_by(WorkflowRun.created_at.desc())
     )
     times: dict[tuple[str, str, str], list[int]] = defaultdict(list)
-    for repo, workflow, job, seconds in rows:
+    private: dict[str, bool] = {}
+    for repo, is_private, workflow, job, seconds in rows:
+        private[repo] = is_private
         latest = times[(repo, workflow, job)]
         if len(latest) < SLOW_LAST_RUNS:
             latest.append(seconds)
     return sorted(
         (
-            SlowJob(repo=r, workflow=w, job=j, p50=int(median(spans)), runs=len(spans))
+            SlowJob(
+                repo=r,
+                private=private[r],
+                workflow=w,
+                job=j,
+                p50=int(median(spans)),
+                runs=len(spans),
+            )
             for (r, w, j), spans in times.items()
             if len(spans) >= SLOW_MIN_RUNS
         ),

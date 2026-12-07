@@ -51,6 +51,8 @@ class FakeGitHub:
     closed_dependabot: list[tuple[str, str]] = field(default_factory=list)
     #: The search's nodes as they are, in place of ``closed_dependabot``, for odd answers.
     closed_nodes: list[Any] | None = None
+    #: What the search for the owner's pull requests on others' repositories finds: nodes.
+    external: list[Any] = field(default_factory=list)
 
     @property
     def transport(self) -> httpx2.MockTransport:
@@ -76,7 +78,10 @@ class FakeGitHub:
     def _handle(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
         if request.url.path == "/graphql" and request.method == "POST":
-            if "search(" in json.loads(request.content)["query"]:
+            query = json.loads(request.content)["query"]
+            if "search(" in query and "reviewDecision" in query:
+                return reply(200, {"data": {"search": {"nodes": self.external}}})(request)
+            if "search(" in query:
                 return reply(200, {"data": self._closed()})(request)
             if not self.graphql:
                 raise AssertionError("an unexpected GraphQL query")
@@ -197,3 +202,20 @@ def job_item(name: str = "test", labels: list[str] | None = None, **changes: Any
     }
     item.update(changes)
     return item
+
+
+def external_node(repo: str, number: int, **changes: Any) -> dict[str, Any]:
+    """The owner's open pull request on someone else's repository, awaiting review, green."""
+    node: dict[str, Any] = {
+        "number": number,
+        "title": f"Fix something in {repo}",
+        "url": f"https://github.test/{repo}/pull/{number}",
+        "isDraft": False,
+        "createdAt": "2026-11-20T10:00:00Z",
+        "updatedAt": "2026-12-01T10:00:00Z",
+        "reviewDecision": "REVIEW_REQUIRED",
+        "repository": {"nameWithOwner": repo},
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+    }
+    node.update(changes)
+    return node

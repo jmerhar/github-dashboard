@@ -23,6 +23,8 @@
   import { errorMessage } from "../lib/errors";
   import { day, duration, moment, percent, relative } from "../lib/format";
   import { preferences } from "../lib/preferences.svelte";
+  import { keepFresh } from "../lib/refresh";
+  import Lock from "@lucide/svelte/icons/lock";
   import { m } from "../paraglide/messages.js";
 
   let { api, now = () => Date.now() }: { api: Api; now?: () => number } = $props();
@@ -43,12 +45,20 @@
 
   /** Read the page, again whenever forks are hidden or shown: the server leaves them out of
    * the summary, the charts and the tables alike. */
+  function load(includeForks: boolean): Promise<void> {
+    return api.ci(includeForks).then(
+      (loaded) => {
+        ci = loaded;
+      },
+      (failure) => {
+        error = errorMessage(failure);
+      },
+    );
+  }
   $effect(() => {
     const includeForks = !preferences.hideForks;
-    api.ci(includeForks).then(
-      (loaded) => (ci = loaded),
-      (failure) => (error = errorMessage(failure)),
-    );
+    void load(includeForks);
+    return keepFresh(() => load(includeForks));
   });
 </script>
 
@@ -177,7 +187,9 @@
             {#each ci.slowest_jobs as job (job.repo + job.workflow + job.job)}
               <tr>
                 <th scope="row">
-                  <span class="muted">{job.repo} · {job.workflow}</span><br />{job.job}
+                  <span class="muted">{job.repo} · {job.workflow}</span>
+                  {#if job.private}<span class="tag private" title={m.tag_private_help()}><Lock size={11} aria-hidden="true" />{m.tag_private()}</span>{/if}
+                  <br />{job.job}
                 </th>
                 <td class="num">
                   {duration(job.p50)}<br /><small class="muted">{m.ci_runs_count_short({ count: job.runs })}</small>

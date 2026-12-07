@@ -42,6 +42,24 @@ describe("Pulls", () => {
     expect(within(automatic).getAllByText("yesterday")).toHaveLength(2);
   });
 
+  it("lists the owner's pull requests on others' repositories, by what they wait on", async () => {
+    const pulls = [
+      pull(8336, { repo: "them/tool", group: "elsewhere", author: "octo", action: "attention", reason: "changes_requested", verdict: null }),
+      pull(12, { repo: "them/lib", group: "elsewhere", author: "octo", action: "waiting", reason: "awaiting_review", verdict: null }),
+      pull(5, { repo: "them/app", group: "elsewhere", author: "octo", action: "waiting", reason: "approved", verdict: null }),
+    ];
+    render(Pulls, { api: fakeApi({ "GET /pulls": pulls }).api, now: () => NOW });
+
+    const needs = (await screen.findByRole("heading", { name: /Needs you/ })).closest("section")!;
+    expect(within(needs).getByText("them/tool")).toBeInTheDocument();
+    expect(within(needs).getByText("not yours")).toBeInTheDocument();
+    expect(within(needs).getByText("You")).toBeInTheDocument();
+    expect(within(needs).getByText("changes requested")).toHaveClass("running");
+    const waiting = screen.getByRole("heading", { name: /Waiting/ }).closest("section")!;
+    expect(within(waiting).getByText("awaiting review")).toBeInTheDocument();
+    expect(within(waiting).getByText("approved: awaiting merge")).toHaveClass("pass");
+  });
+
   it("leaves forks' pull requests out while forks are hidden", async () => {
     const pulls = [pull(1), pull(2, { fork: true, repo: "upstream-fork" })];
     render(Pulls, { api: fakeApi({ "GET /pulls": pulls }).api, now: () => NOW });
