@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Colours after GitHub's own, in both themes, and a new icon, also shown beside the app's name
+  in the header.
+
+### Fixed
+
+- A release tag's label is as wide as the tag, not the whole column.
+
 ## 0.1.1 — 2026-12-07
 
 ### Added

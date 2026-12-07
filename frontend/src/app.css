@@ -6,6 +6,75 @@
 
 @import "@jmerhar/jigkit/styles/base.css";
 
+/*
+ * Colours after GitHub's own (its Primer palette), so the dashboard reads as a companion to the
+ * site it reports on: a white or near-black canvas, grey borders, blue for links and the current
+ * choice, and green, red and amber for states.
+ */
+:root {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --line: #d1d9e0;
+  --accent: #0969da;
+  --accent-text: #ffffff;
+  --accent-soft: #ddf4ff;
+  --danger: #d1242f;
+  --danger-bg: #ffebe9;
+  --positive: #1a7f37;
+  --positive-bg: #dafbe1;
+  --warning: #9a6700;
+  --warning-bg: #fff8c5;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2359636e' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --text: #f0f6fc;
+    --muted: #9198a1;
+    --line: #3d444d;
+    --accent: #4493f8;
+    --accent-text: #0d1117;
+    --accent-soft: #1a2c44;
+    --danger: #f85149;
+    --danger-bg: #2c2027;
+    --positive: #3fb950;
+    --positive-bg: #192f28;
+    --warning: #d29922;
+    --warning-bg: #2e2a1f;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239198a1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #151b23;
+  --text: #f0f6fc;
+  --muted: #9198a1;
+  --line: #3d444d;
+  --accent: #4493f8;
+  --accent-text: #0d1117;
+  --accent-soft: #1a2c44;
+  --danger: #f85149;
+  --danger-bg: #2c2027;
+  --positive: #3fb950;
+  --positive-bg: #192f28;
+  --warning: #d29922;
+  --warning-bg: #2e2a1f;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239198a1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* The app's mark beside its name in the header. */
+.app-bar .brand {
+  padding-left: 1.9rem;
+  background: url("/favicon.svg") left center / 1.4rem no-repeat;
+}
+
 /* ---- States ---------------------------------------------------------------------------- */
 
 /* A state as a coloured word with a dot: CI, alerts, jobs. */
@@ -155,7 +224,7 @@ table.repos .description {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-table.repos .release { display: flex; flex-direction: column; gap: 0.1rem; }
+table.repos .release { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
 table.repos .release small { font-size: 0.75rem; }
 
 code {

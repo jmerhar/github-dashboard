@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- The favicon's page on an opaque square: home screens fill a transparent icon with a colour
+  <!-- The favicon's mark on an opaque square: home screens fill a transparent icon with a colour
        of their own. The drawing stays within the central circle Android keeps when it crops an
        icon to its own shape (radius 40% of the side). `make app-icons` renders the PNGs. -->
-  <rect width="512" height="512" fill="#2f6f5e"/>
-  <path d="M188 150h100l52 52v160H188z" fill="#ffffff"/>
-  <path d="M288 150v52h52" fill="#cfe5dd"/>
+  <rect width="512" height="512" fill="#1f2328"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#ffffff" stroke-width="30"/>
+  <polyline points="136,263.5 196,263.5 226,196 271,331 301,241 323.5,263.5 376,263.5" fill="none"
+            stroke="#3fb950" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
