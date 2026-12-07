@@ -132,12 +132,12 @@ export const READY = { "GET /setup": { required: false }, "GET /features": FEATU
 
 /** An Api whose requests are answered from `answers`, keyed "METHOD /path", and recorded. */
 export function fakeApi(answers: Record<string, Answer>) {
-  const calls: { method: string; path: string; body: unknown }[] = [];
+  const calls: { method: string; path: string; query: string; body: unknown }[] = [];
   const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-    const path = String(url).replace(/^\/api/, "").split("?")[0]!;
+    const [path, query = ""] = String(url).replace(/^\/api/, "").split("?") as [string, string?];
     const method = init?.method ?? "GET";
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push({ method, path, body });
+    calls.push({ method, path, query, body });
     let answer = answers[`${method} ${path}`];
     if (typeof answer === "function") answer = (answer as (body: unknown) => unknown)(body);
     if (answer === undefined) return new Response(null, { status: 204 });

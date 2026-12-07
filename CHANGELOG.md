@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Forks are hidden or shown from one switch in the account's menu, beside the theme, in place
+  of a checkbox on each page.
+
+### Fixed
+
+- Hiding forks left them in the CI page's totals, chart, slowest jobs and runner minutes.
+
 ## 0.3.1 — 2026-12-07
 
 ### Added

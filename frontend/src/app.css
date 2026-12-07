@@ -396,4 +396,3 @@ table.workflows tbody th small { display: block; }
 .bars .bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
 .bars .value { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.875rem; }
 
-.fork-toggle { display: flex; gap: 0.4rem; align-items: center; margin: 0; white-space: nowrap; color: var(--muted); font-size: 0.875rem; }

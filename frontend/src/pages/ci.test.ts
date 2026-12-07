@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import type { Ci as CiData } from "../lib/api";
+import { setHideForks } from "../lib/preferences.svelte";
 import { fakeApi, refuse } from "../testing";
 import Ci, { rateTone, runTone } from "./Ci.svelte";
 
@@ -117,16 +118,16 @@ describe("Ci", () => {
 });
 
 describe("hiding forks", () => {
-  it("leaves forks' workflows out while forks are hidden", async () => {
-    render(Ci, { api: fakeApi({ "GET /ci": DATA }).api, now: () => NOW });
+  it("asks for the page without forks, and again when they are shown", async () => {
+    const { api, calls } = fakeApi({ "GET /ci": DATA });
+    render(Ci, { api, now: () => NOW });
     await screen.findByRole("list", { name: "At a glance" });
-    const table = screen.getAllByRole("table")[0]!;
-    expect(within(table).getByRole("link", { name: "Nightly" })).toBeInTheDocument();
+    expect(calls.map((call) => call.query)).toEqual([""]);
 
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
-    expect(within(table).queryByRole("link", { name: "Nightly" })).not.toBeInTheDocument();
-    expect(localStorage.getItem("github-dashboard:hide-forks")).toBe("1");
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(true);
+    await waitFor(() => expect(calls.map((call) => call.query)).toEqual(["", "include_forks=false"]));
+    setHideForks(false);
+    await waitFor(() => expect(calls).toHaveLength(3));
     expect(localStorage.getItem("github-dashboard:hide-forks")).toBeNull();
   });
 });

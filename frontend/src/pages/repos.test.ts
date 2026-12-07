@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { setHideForks } from "../lib/preferences.svelte";
 import { describe, expect, it } from "vitest";
 import { fakeApi, refuse, repo } from "../testing";
 import Repos, { ciTone, narrow } from "./Repos.svelte";
@@ -93,12 +95,13 @@ describe("hiding forks", () => {
     render(Repos, { api: fakeApi({ "GET /repos": REPOS }).api, now: () => NOW });
     await screen.findByRole("list", { name: "At a glance" });
 
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(true);
+    await tick();
     expect(names()).toEqual(["alpha", "beta", "delta"]);
     expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3repositories");
     await fireEvent.click(screen.getByRole("button", { name: "Forks" }));
     expect(names()).toEqual(["gamma"]);
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(false);
   });
 });
 

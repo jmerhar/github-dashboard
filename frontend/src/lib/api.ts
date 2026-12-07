@@ -53,7 +53,8 @@ export class Api extends ApiClient {
 
   repos = () => this.request<Repo[]>("GET", "/repos");
   pulls = () => this.request<Pull[]>("GET", "/pulls");
-  ci = () => this.request<Ci>("GET", "/ci");
+  /** The CI page; without `includeForks`, forks' runs are left out of every part of it. */
+  ci = (includeForks = true) => this.request<Ci>("GET", includeForks ? "/ci" : "/ci?include_forks=false");
 
   findings = () => this.request<Findings>("GET", "/findings");
   snooze = (id: number, days: number) => this.request<FindingItem>("POST", `/findings/${id}/snooze`, { days });

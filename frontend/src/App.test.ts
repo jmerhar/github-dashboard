@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import App from "./App.svelte";
-import { ALL_PAGES, FEATURES, ME, STATUS, fakeApi, fakeAuthenticator, finding, refuse } from "./testing";
+import { ALL_PAGES, FEATURES, ME, STATUS, fakeApi, fakeAuthenticator, finding, refuse, repo } from "./testing";
 
 afterEach(() => {
   localStorage.clear();
@@ -94,6 +94,24 @@ describe("starting", () => {
     expect(document.documentElement.dataset.theme).toBe("dark");
     await fireEvent.click(screen.getByRole("button", { name: "As the device" }));
     expect(document.documentElement.dataset.theme).toBeUndefined();
+  });
+
+  it("hides forks everywhere from the account's menu, and remembers it", async () => {
+    const { api } = fakeApi({
+      "GET /setup": { required: false },
+      "GET /auth/me": ME,
+      "GET /features": FEATURES,
+      "GET /repos": [repo("own"), repo("upstream", { fork: true })],
+    });
+    render(App, { api, authenticator: fakeAuthenticator() });
+    expect(await screen.findByRole("link", { name: "upstream" })).toBeInTheDocument();
+
+    await openMenu("Ana");
+    await fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByRole("link", { name: "upstream" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("github-dashboard:hide-forks")).toBe("1");
+    await fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(await screen.findByRole("link", { name: "upstream" })).toBeInTheDocument();
   });
 
   it("leaves a page switched off out, and opens the settings instead", async () => {

@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { setHideForks } from "../lib/preferences.svelte";
 import { describe, expect, it, vi } from "vitest";
 import { fakeApi, finding, refuse } from "../testing";
 import Attention from "./Attention.svelte";
@@ -100,11 +102,12 @@ describe("Attention", () => {
     await screen.findByText("A fork's");
     expect(onCount).toHaveBeenLastCalledWith(2);
 
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(true);
+    await tick();
     expect(screen.queryByText("A fork's")).not.toBeInTheDocument();
     expect(screen.queryByText(/Snoozed or acknowledged/)).not.toBeInTheDocument();
     expect(onCount).toHaveBeenLastCalledWith(1);
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(false);
   });
 
   it("shows a loading line until the list arrives", () => {

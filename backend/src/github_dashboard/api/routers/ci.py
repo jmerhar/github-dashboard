@@ -52,9 +52,10 @@ def success(runs: list[WorkflowRun]) -> float | None:
 
 
 @router.get("")
-async def ci(db: DbDep, services: ServicesDep) -> CiOut:
+async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> CiOut:
     """Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is
-    running now, from the runs of the last 30 days."""
+    running now, from the runs of the last 30 days; forks' runs left out of every part without
+    ``include_forks``."""
     now = utcnow()
     zone = services.settings.zone
     week = now - timedelta(days=7)
@@ -64,7 +65,11 @@ async def ci(db: DbDep, services: ServicesDep) -> CiOut:
         .options(selectinload(WorkflowRun.jobs), selectinload(WorkflowRun.repo))
         .order_by(WorkflowRun.created_at)
     )
-    runs = [run for run in rows.scalars() if not run.repo.archived]
+    runs = [
+        run
+        for run in rows.scalars()
+        if not run.repo.archived and (include_forks or not run.repo.fork)
+    ]
     flows = await db.execute(select(Workflow).options(selectinload(Workflow.repo)))
     workflows = {flow.github_id: flow for flow in flows.scalars()}
 

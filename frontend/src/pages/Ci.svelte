@@ -19,12 +19,10 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
   import type { Api, Ci } from "../lib/api";
   import { errorMessage } from "../lib/errors";
-  import ForkToggle from "../lib/ForkToggle.svelte";
   import { day, duration, moment, percent, relative } from "../lib/format";
-  import { withoutHiddenForks } from "../lib/preferences.svelte";
+  import { preferences } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
 
   let { api, now = () => Date.now() }: { api: Api; now?: () => number } = $props();
@@ -36,7 +34,7 @@
   const toneWord = { pass: m.run_pass, fail: m.run_fail, running: m.run_running, none: m.run_other };
   const shown = $derived(
     ci
-      ? withoutHiddenForks(ci.workflows).filter((flow) =>
+      ? ci.workflows.filter((flow) =>
           `${flow.repo} ${flow.name}`.toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [],
@@ -44,12 +42,14 @@
   const busiest = $derived(ci ? Math.max(1, ...ci.per_day.map((d) => d.runs)) : 1);
   const mostMinutes = $derived(ci ? Math.max(1, ...ci.runners.map((r) => r.minutes)) : 1);
 
-  onMount(async () => {
-    try {
-      ci = await api.ci();
-    } catch (failure) {
-      error = errorMessage(failure);
-    }
+  /** Read the page, again whenever forks are hidden or shown: the server leaves them out of
+   * the summary, the charts and the tables alike. */
+  $effect(() => {
+    const includeForks = !preferences.hideForks;
+    api.ci(includeForks).then(
+      (loaded) => (ci = loaded),
+      (failure) => (error = errorMessage(failure)),
+    );
   });
 </script>
 
@@ -124,7 +124,6 @@
       <span class="sr-only">{m.search_label()}</span>
       <input type="search" placeholder={m.ci_search_placeholder()} bind:value={search} />
     </label>
-    <ForkToggle />
   </div>
   {#if ci.workflows.length === 0}
     <p class="muted">{m.ci_empty()}</p>

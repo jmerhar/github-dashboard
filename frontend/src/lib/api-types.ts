@@ -285,7 +285,8 @@ export interface paths {
         /**
          * Ci
          * @description Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is
-         *     running now, from the runs of the last 30 days.
+         *     running now, from the runs of the last 30 days; forks' runs left out of every part without
+         *     ``include_forks``.
          */
         get: operations["ci_api_ci_get"];
         put?: never;
@@ -1445,7 +1446,9 @@ export interface operations {
     };
     ci_api_ci_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_forks?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1459,6 +1462,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

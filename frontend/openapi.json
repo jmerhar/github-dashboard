@@ -1886,8 +1886,20 @@
     },
     "/api/ci": {
       "get": {
-        "description": "Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is\nrunning now, from the runs of the last 30 days.",
+        "description": "Summary, per-workflow statistics, the slowest jobs, runner use, runs per day and what is\nrunning now, from the runs of the last 30 days; forks' runs left out of every part without\n``include_forks``.",
         "operationId": "ci_api_ci_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_forks",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Forks",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1898,6 +1910,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Ci",

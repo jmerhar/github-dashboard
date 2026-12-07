@@ -625,3 +625,35 @@ class TestFailures:
         assert {run.github_id: run.jobs_read for run in await stored(app, WorkflowRun)}[1] is True
         assert "giving up on the jobs of app run 1" in caplog.text
         assert actions._job_read_failures == {}
+
+
+async def test_the_ci_page_can_leave_forks_out_of_every_part(client, user, app, github) -> None:
+    github.queue_graphql(repos_page([repo_node("own"), repo_node("fork", isFork=True)]))
+    assert await app.state.services.collector.run("repos")
+    from github_dashboard.models import utcnow
+
+    created = (utcnow() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for number, name in ((1, "own"), (2, "fork")):
+        github.on(
+            "GET",
+            f"/repos/octo/{name}/actions/runs",
+            reply(
+                200,
+                {
+                    "workflow_runs": [
+                        run_item(
+                            number, created_at=created, run_started_at=created, updated_at=created
+                        )
+                    ]
+                },
+            ),
+        )
+        github.on("GET", f"/repos/octo/{name}/actions/runs/{number}/jobs", reply(200, {"jobs": []}))
+    assert await app.state.services.collector.run("runs")
+
+    every = (await client.get("/api/ci")).json()
+    own = (await client.get("/api/ci", params={"include_forks": "false"})).json()
+
+    assert (every["summary"]["runs_7d"], own["summary"]["runs_7d"]) == (2, 1)
+    assert [w["repo"] for w in own["workflows"]] == ["own"]
+    assert sum(day["runs"] for day in own["per_day"]) == 1

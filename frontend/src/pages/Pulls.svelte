@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
   import type { Api, Pull } from "../lib/api";
   import { errorMessage } from "../lib/errors";
-  import ForkToggle from "../lib/ForkToggle.svelte";
   import { moment, relative } from "../lib/format";
   import { withoutHiddenForks } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
@@ -42,7 +41,6 @@
 <h1>{m.pulls_title()}</h1>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if pulls}
-  <div class="toolbar"><ForkToggle /></div>
   {#if withoutHiddenForks(pulls).length === 0}
     <p class="muted">{m.pulls_none()}</p>
   {/if}

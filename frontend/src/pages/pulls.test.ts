@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { setHideForks } from "../lib/preferences.svelte";
 import { describe, expect, it } from "vitest";
 import { fakeApi, pull, refuse } from "../testing";
 import Pulls from "./Pulls.svelte";
@@ -37,20 +39,18 @@ describe("Pulls", () => {
     render(Pulls, { api: fakeApi({ "GET /pulls": pulls }).api, now: () => NOW });
     await screen.findByRole("link", { name: /#2/ });
 
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(true);
+    await tick();
     expect(screen.queryByRole("link", { name: /#2/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /#1/ })).toBeInTheDocument();
-    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    setHideForks(false);
   });
 
   it("says when every pull request is a fork's and forks are hidden", async () => {
-    localStorage.setItem("github-dashboard:hide-forks", "1");
-    const { preferences } = await import("../lib/preferences.svelte");
-    preferences.hideForks = true;
+    setHideForks(true);
     render(Pulls, { api: fakeApi({ "GET /pulls": [pull(2, { fork: true })] }).api });
     expect(await screen.findByText("No open pull requests.")).toBeInTheDocument();
-    preferences.hideForks = false;
-    localStorage.clear();
+    setHideForks(false);
   });
 
   it("says when there are none, and what went wrong", async () => {

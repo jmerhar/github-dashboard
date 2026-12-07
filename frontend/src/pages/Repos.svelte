@@ -47,7 +47,6 @@
   import { onMount } from "svelte";
   import type { Api } from "../lib/api";
   import { errorMessage } from "../lib/errors";
-  import ForkToggle from "../lib/ForkToggle.svelte";
   import { day, daysUntil, moment, relative } from "../lib/format";
   import { preferences } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
@@ -114,7 +113,6 @@
       <span class="sr-only">{m.search_label()}</span>
       <input type="search" placeholder={m.search_placeholder()} bind:value={search} />
     </label>
-    <ForkToggle />
     <label class="sort">
       <span>{m.sort_label()}</span>
       <select bind:value={sort}>
