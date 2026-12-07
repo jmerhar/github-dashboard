@@ -534,6 +534,17 @@
             "title": "Name",
             "type": "string"
           },
+          "open_issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issues"
+          },
           "parent": {
             "anyOf": [
               {
@@ -606,6 +617,7 @@
           "parent",
           "language",
           "stars",
+          "open_issues",
           "created_at",
           "pushed_at",
           "default_branch",

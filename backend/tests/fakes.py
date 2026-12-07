@@ -84,6 +84,7 @@ def repo_node(name: str, database_id: int | None = None, **changes: Any) -> dict
         "createdAt": "2025-01-10T09:00:00Z",
         "pushedAt": "2026-11-20T12:00:00Z",
         "stargazerCount": 3,
+        "issues": {"totalCount": 2},
         "primaryLanguage": {"name": "Python"},
         "parent": None,
         "latestRelease": {"tagName": "v1.2.0", "publishedAt": "2026-10-01T08:00:00Z"},

@@ -39,6 +39,7 @@ async def test_every_page_of_repositories_is_stored(app, github: FakeGitHub) -> 
         "v1.2.0",
     )
     assert alpha.pushed_at.isoformat() == "2026-11-20T12:00:00+00:00"
+    assert alpha.open_issues == 2
     assert await pulls(app) == [("beta", 4)]
     sent = [json.loads(request.content)["variables"] for request in github.requests]
     assert [(v["owner"], v["after"]) for v in sent] == [("octo", None), ("octo", "c1")]

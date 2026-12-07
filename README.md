@@ -21,16 +21,18 @@ lives in `./data`.
 ## What it shows
 
 - **Repositories:** every repository of the owner with its default branch's combined check
-  state, open pull requests (Dependabot's, the owner's, everyone else's), last push, the date
-  GitHub pauses Dependabot alerts (a year after the last push), and the latest release.
+  state, open pull requests (Dependabot's, the owner's, everyone else's), open issues, last
+  push, the date GitHub pauses Dependabot alerts (a year after the last push), and the latest
+  release.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
   and a switch for every feature. A page switched off disappears and its polling stops.
 
 ## The token
 
 A fine-grained personal access token covering the owner's repositories, with these permissions,
-all read-only: Metadata, Contents, Pull requests, Actions, Commit statuses, Dependabot alerts,
-Secret scanning alerts, Code scanning alerts and Administration, and the account permission Plan.
+all read-only: Metadata, Contents, Issues, Pull requests, Actions, Commit statuses, Dependabot
+alerts, Secret scanning alerts, Code scanning alerts and Administration, and the account
+permission Plan.
 Fine-grained tokens cannot read container packages, so those take an optional second, classic
 token with only `read:packages` (`GITHUB_PACKAGES_TOKEN`).
 

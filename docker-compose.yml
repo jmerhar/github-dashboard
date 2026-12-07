@@ -43,10 +43,11 @@ services:
       # The account or organisation whose repositories are watched.
       GITHUB_OWNER: ${GITHUB_OWNER:-}
       # A fine-grained token covering that owner's repositories, every permission read-only:
-      # Metadata, Contents, Pull requests, Actions, Commit statuses, Dependabot alerts, Secret
-      # scanning alerts, Code scanning alerts and Administration, plus the account permission Plan
-      # for billing. Prefer GITHUB_TOKEN_FILE naming a file that holds it (a Docker secret).
-      # `docker compose exec github-dashboard python -m github_dashboard probe` checks it.
+      # Metadata, Contents, Issues, Pull requests, Actions, Commit statuses, Dependabot alerts,
+      # Secret scanning alerts, Code scanning alerts and Administration, plus the account
+      # permission Plan for billing. Prefer GITHUB_TOKEN_FILE naming a file that holds it (a
+      # Docker secret). `docker compose exec github-dashboard python -m github_dashboard probe`
+      # checks it.
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       # Optional: a classic token with only read:packages, for container images, which
       # fine-grained tokens cannot read. Or GITHUB_PACKAGES_TOKEN_FILE.

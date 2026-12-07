@@ -33,6 +33,7 @@ query($owner: String!, $after: String, $first: Int!, $pulls: Int!) {
         createdAt pushedAt stargazerCount
         primaryLanguage { name }
         parent { nameWithOwner }
+        issues(states: OPEN) { totalCount }
         latestRelease { tagName publishedAt }
         defaultBranchRef {
           name
@@ -118,6 +119,7 @@ def _fill(repo: Repo, node: dict[str, Any]) -> None:
     repo.parent = (node["parent"] or {}).get("nameWithOwner")
     repo.language = (node["primaryLanguage"] or {}).get("name")
     repo.stars = node["stargazerCount"]
+    repo.open_issues = node["issues"]["totalCount"]
     repo.created_at = _time(node["createdAt"])
     repo.pushed_at = _time(node["pushedAt"])
     repo.default_branch = branch["name"] if branch else None

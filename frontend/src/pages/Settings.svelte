@@ -97,43 +97,51 @@
 
 {#if status}
   <section class="card">
-    <h2>{m.status_title()}</h2>
+    <header class="card-head">
+      <h2>{m.status_title()}</h2>
+      <button type="button" onclick={refresh} disabled={refreshing}>
+        {refreshing ? m.refreshing() : m.refresh()}
+      </button>
+    </header>
     {#if !status.configured}
-      <p role="status" class="badge fail">{m.status_unconfigured()}</p>
+      <p role="status" class="notice fail">{m.status_unconfigured()}</p>
     {/if}
     <dl class="facts">
-      <dt>{m.status_owner()}</dt>
-      <dd>{status.owner ?? "–"}</dd>
-      <dt>{m.status_collector()}</dt>
-      <dd>{status.collector_enabled ? m.on() : m.off()}</dd>
-      <dt>{m.status_token_expiry()}</dt>
-      <dd>{status.token_expires_at ? day(status.token_expires_at) : m.status_never()}</dd>
-      <dt>{m.status_packages()}</dt>
-      <dd>{status.packages_token ? m.status_set() : m.status_not_set()}</dd>
-      <dt>{m.status_heartbeat()}</dt>
-      <dd>{status.heartbeat ? m.status_set() : m.status_not_set()}</dd>
+      <div><dt>{m.status_owner()}</dt><dd>{status.owner ?? "–"}</dd></div>
+      <div><dt>{m.status_collector()}</dt><dd>{status.collector_enabled ? m.on() : m.off()}</dd></div>
+      <div>
+        <dt>{m.status_token_expiry()}</dt>
+        <dd>{status.token_expires_at ? day(status.token_expires_at) : m.status_never()}</dd>
+      </div>
+      <div><dt>{m.status_packages()}</dt><dd>{status.packages_token ? m.status_set() : m.status_not_set()}</dd></div>
+      <div><dt>{m.status_heartbeat()}</dt><dd>{status.heartbeat ? m.status_set() : m.status_not_set()}</dd></div>
       {#each status.rate as rate (rate.resource)}
-        <dt>{m.status_rate({ resource: rate.resource })}</dt>
-        <dd>{m.status_rate_left({ remaining: rate.remaining, limit: rate.limit, reset: moment(rate.reset) })}</dd>
+        <div>
+          <dt>{m.status_rate({ resource: rate.resource })}</dt>
+          <dd>
+            {m.status_rate_left({ remaining: rate.remaining, limit: rate.limit })}
+            <small class="muted">{m.status_rate_reset({ reset: moment(rate.reset) })}</small>
+          </dd>
+        </div>
       {/each}
     </dl>
     <div class="table-scroll">
-      <table>
+      <table class="grid jobs">
         <thead>
           <tr>
             <th scope="col">{m.job_name()}</th>
             <th scope="col">{m.job_last_success()}</th>
-            <th scope="col">{m.job_last_error()}</th>
+            <th scope="col">{m.job_state()}</th>
           </tr>
         </thead>
         <tbody>
           {#each status.jobs as job (job.name)}
             <tr>
               <th scope="row">
-                {job.name}
+                <code>{job.name}</code>
                 {#if !job.needed}<span class="tag">{m.job_skipped()}</span>{/if}
               </th>
-              <td>
+              <td class="nowrap">
                 {#if job.last_success_at}
                   <span title={moment(job.last_success_at)}>{relative(job.last_success_at, now())}</span>
                 {:else}
@@ -143,7 +151,9 @@
               <td>
                 {#if job.failures > 0 && job.last_error_at}
                   <span class="badge fail">{m.job_failures({ count: job.failures })}</span>
-                  <small>{job.last_error}</small>
+                  <small class="error-text">{job.last_error}</small>
+                {:else if job.last_success_at}
+                  <span class="badge pass">{m.job_ok()}</span>
                 {:else}
                   <span class="muted">–</span>
                 {/if}
@@ -153,9 +163,6 @@
         </tbody>
       </table>
     </div>
-    <button type="button" onclick={refresh} disabled={refreshing}>
-      {refreshing ? m.refreshing() : m.refresh()}
-    </button>
   </section>
 {/if}
 

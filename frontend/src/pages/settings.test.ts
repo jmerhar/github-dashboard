@@ -28,6 +28,7 @@ describe("Settings", () => {
     expect(within(repos).getByText("/graphql: 502")).toBeInTheDocument();
     expect(within(snapshot).getByText("not needed")).toBeInTheDocument();
     expect(within(snapshot).getByText("not yet")).toBeInTheDocument();
+    expect(screen.getByText(/resets 7 Dec 2026/)).toBeInTheDocument();
   });
 
   it("says when nothing is configured", async () => {
@@ -37,6 +38,12 @@ describe("Settings", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("GITHUB_OWNER and GITHUB_TOKEN are not set");
     expect(screen.getByText("never")).toBeInTheDocument();
     expect(screen.getByText("off")).toBeInTheDocument();
+  });
+
+  it("marks a job that last succeeded as ok", async () => {
+    render(Settings, { api: fakeApi({ "GET /status": STATUS, "GET /features": FEATURES }).api });
+    const [repos] = (await screen.findAllByRole("row")).slice(1) as [HTMLElement];
+    expect(within(repos).getByText("ok")).toHaveClass("pass");
   });
 
   it("refreshes, then reads the status again", async () => {

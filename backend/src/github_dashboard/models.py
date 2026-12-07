@@ -93,6 +93,8 @@ class Repo(Base):
     parent: Mapped[str | None] = mapped_column(String(200), nullable=True)
     language: Mapped[str | None] = mapped_column(String(50), nullable=True)
     stars: Mapped[int] = mapped_column(Integer, default=0)
+    #: None until the first sync that reads it.
+    open_issues: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     #: The last push to any branch or tag; None for an empty repository.
     pushed_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)

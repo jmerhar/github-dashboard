@@ -62,6 +62,7 @@ export function repo(name: string, changes: Partial<Repo> = {}): Repo {
     parent: null,
     language: "Python",
     stars: 1,
+    open_issues: 0,
     created_at: "2025-01-10T09:00:00Z",
     pushed_at: "2026-12-01T12:00:00Z",
     default_branch: "main",

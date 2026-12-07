@@ -23,7 +23,7 @@ const REPOS = [
     release_at: null,
     alerts_pause_at: "2026-11-01T00:00:00Z",
   }),
-  repo("delta", { ci_state: "PENDING", release_at: null, description: null }),
+  repo("delta", { ci_state: "PENDING", release_at: null, description: null, open_issues: 3 }),
 ];
 
 const rows = () => screen.getAllByRole("row").slice(1);
@@ -33,7 +33,9 @@ describe("Repos", () => {
   it("lists every repository with its state", async () => {
     render(Repos, { api: fakeApi({ "GET /repos": REPOS }).api, now: () => NOW });
 
-    expect(await screen.findByText("4 repositories · 1 failing CI · 4 open pull requests")).toBeInTheDocument();
+    const stats = await screen.findByRole("list", { name: "At a glance" });
+    expect(stats).toHaveTextContent("4repositories 1failing CI 4open pull requests 1alerts paused");
+    expect(within(stats).getByText("failing CI").closest("li")).toHaveClass("alarm");
     expect(names()).toEqual(["alpha", "beta", "delta", "gamma"]);
     const [alpha, beta, delta, gamma] = rows() as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
     expect(within(alpha).getByText("passing")).toHaveClass("pass");
@@ -43,6 +45,7 @@ describe("Repos", () => {
     expect(within(beta).getByText("private")).toBeInTheDocument();
     expect(within(beta).getByText("yesterday")).toBeInTheDocument();
     expect(within(delta).getByText("running")).toHaveClass("running");
+    expect(within(delta).getByText("3")).toBeInTheDocument();
     expect(within(gamma).getByText("no checks")).toHaveClass("none");
     expect(within(gamma).getByText("never")).toBeInTheDocument();
     expect(within(gamma).getByText("paused")).toHaveClass("fail");
@@ -52,7 +55,7 @@ describe("Repos", () => {
 
   it("filters, searches and sorts", async () => {
     render(Repos, { api: fakeApi({ "GET /repos": REPOS }).api, now: () => NOW });
-    await screen.findByText(/4 repositories/);
+    await screen.findByRole("list", { name: "At a glance" });
 
     await fireEvent.click(screen.getByRole("button", { name: "Failing CI" }));
     expect(names()).toEqual(["beta"]);

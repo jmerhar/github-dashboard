@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Each repository's open issue count. The token needs the Issues permission (read-only), which
+  `probe` now checks.
+
+### Changed
+
+- Neater pages: summary tiles above the repositories, left-aligned tables with row lines, one
+  line per repository with its description shortened, and the collector's facts as tiles with
+  each job's state.
+
 ## 0.1.0 — 2026-12-07
 
 ### Added

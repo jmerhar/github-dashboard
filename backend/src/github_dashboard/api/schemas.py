@@ -97,6 +97,8 @@ class RepoOut(BaseModel):
     parent: str | None
     language: str | None
     stars: int
+    #: None until the first sync that reads it.
+    open_issues: int | None
     created_at: datetime
     pushed_at: datetime | None
     default_branch: str | None

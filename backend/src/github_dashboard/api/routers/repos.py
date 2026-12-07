@@ -45,6 +45,7 @@ def _out(repo: Repo, owner: str) -> RepoOut:
         parent=repo.parent,
         language=repo.language,
         stars=repo.stars,
+        open_issues=repo.open_issues,
         created_at=repo.created_at,
         pushed_at=repo.pushed_at,
         default_branch=repo.default_branch,

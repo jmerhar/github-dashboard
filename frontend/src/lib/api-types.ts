@@ -636,6 +636,8 @@ export interface components {
             language: string | null;
             /** Name */
             name: string;
+            /** Open Issues */
+            open_issues: number | null;
             /** Parent */
             parent: string | null;
             /** Private */

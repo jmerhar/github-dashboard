@@ -42,6 +42,7 @@ def checks(owner: str, repo: str) -> list[Check]:
         Check("repository", base, "Metadata"),
         Check("contents", f"{base}/contents/", "Contents"),
         Check("pull requests", f"{base}/pulls?per_page=1", "Pull requests"),
+        Check("issues", f"{base}/issues?per_page=1", "Issues"),
         Check("workflow runs", f"{base}/actions/runs?per_page=1", "Actions"),
         Check("workflows", f"{base}/actions/workflows", "Actions"),
         Check("caches", f"{base}/actions/caches?per_page=1", "Actions"),
