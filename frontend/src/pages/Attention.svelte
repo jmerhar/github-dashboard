@@ -106,10 +106,12 @@
 
 {#snippet item(finding: FindingItem, hidden: boolean)}
   <li class="finding">
-    <div class="what">
+    <div class="kind">
       <span class="badge {tone[finding.severity]}">{groups.find(([key]) => key === finding.severity)![1]()}</span>
+      {@render categoryTag(finding.category ?? null)}
+    </div>
+    <div class="what">
       <span class="headline">
-        {@render categoryTag(finding.category ?? null)}
         {#if finding.repo}<strong>{finding.repo}</strong>{/if}
         {#if finding.url}
           <a href={finding.url} target="_blank" rel="noopener">{finding.title}</a>

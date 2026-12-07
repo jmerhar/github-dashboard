@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The slowest jobs weigh each job's latest ten successful runs, however long ago, so a slow job
+  that runs rarely still shows.
+- On the Attention page, each finding's severity and category share its first column, the
+  category as a quiet label, so the titles line up.
+
 ## 0.4.0 — 2026-12-07
 
 ### Added

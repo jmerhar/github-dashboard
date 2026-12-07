@@ -33,7 +33,7 @@ lives in `./data`.
   job will merge; each says who opened it and why it is where it is.
 - **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
   waiting for a runner and its latest runs; runs per day, what is running now, the slowest jobs
-  (median of the last 14 days' successful runs), and the month's Actions minutes against the
+  (the median of each job's latest ten successful runs), and the month's Actions minutes against the
   plan's allowance, with a forecast and what GitHub charges.
 - **Show forks:** a switch in the header, kept per browser, leaves forks and everything about
   them out of every page, the CI page's totals and charts included.

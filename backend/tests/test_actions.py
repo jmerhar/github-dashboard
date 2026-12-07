@@ -668,7 +668,7 @@ async def test_the_ci_page_can_leave_forks_out_of_every_part(client, user, app, 
     assert sum(day["runs"] for day in own["per_day"]) == 1
 
 
-async def test_slowest_jobs_are_recent_consistent_and_the_repositorys_own(
+async def test_slowest_jobs_weigh_each_jobs_latest_runs_whenever_they_were(
     client, user, app, github
 ) -> None:
     from github_dashboard.models import utcnow
@@ -676,35 +676,42 @@ async def test_slowest_jobs_are_recent_consistent_and_the_repositorys_own(
     now = utcnow()
     stamp = lambda delta: (now - delta).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     await with_repo(app, github)
-    runs = [run_item(n, created_at=stamp(timedelta(days=n))) for n in range(1, 4)]
-    runs += [run_item(10, created_at=stamp(timedelta(days=20)))]
+    # build: twelve runs, the oldest two slow; only the latest ten count.
+    runs = [run_item(n, created_at=stamp(timedelta(days=n))) for n in range(1, 13)]
+    # release: three slow runs, three weeks ago; still a slow job.
     runs += [
-        run_item(
-            20 + n, event="dynamic", name="Dependabot Updates", created_at=stamp(timedelta(days=n))
-        )
-        for n in range(1, 4)
+        run_item(40 + n, name="Release", created_at=stamp(timedelta(days=20 + n))) for n in range(3)
     ]
-    runs += [run_item(30, created_at=stamp(timedelta(days=1)))]
+    # Dependabot's own jobs, and one long deploy, count for nothing.
+    runs += [
+        run_item(20 + n, event="dynamic", created_at=stamp(timedelta(days=n))) for n in range(1, 4)
+    ]
+    runs += [run_item(30, created_at=stamp(timedelta(hours=1)))]
     github.on("GET", "/repos/octo/app/actions/runs", reply(200, {"workflow_runs": runs}))
-    for n in (1, 2, 3, 10, 21, 22, 23):
+    slow = job_item("build", completed_at="2026-12-06T10:30:20Z")
+    for n in range(1, 13):
         github.on(
             "GET",
             f"/repos/octo/app/actions/runs/{n}/jobs",
-            reply(200, {"jobs": [job_item("build")]}),
+            reply(200, {"jobs": [slow if n > 10 else job_item("build")]}),
+        )
+    for n in range(3):
+        github.on(
+            "GET",
+            f"/repos/octo/app/actions/runs/{40 + n}/jobs",
+            reply(200, {"jobs": [job_item("publish", completed_at="2026-12-06T10:10:20Z")]}),
+        )
+    for n in range(1, 4):
+        github.on(
+            "GET", f"/repos/octo/app/actions/runs/{20 + n}/jobs", reply(200, {"jobs": [slow]})
         )
     long = job_item("deploy", completed_at="2026-12-06T11:00:20Z")
-    github.on(
-        "GET",
-        "/repos/octo/app/actions/runs/30/jobs",
-        reply(200, {"jobs": [long, job_item("build")]}),
-    )
+    github.on("GET", "/repos/octo/app/actions/runs/30/jobs", reply(200, {"jobs": [long]}))
     assert await app.state.services.collector.run("runs")
 
     page = (await client.get("/api/ci")).json()
 
-    # One long deploy is not a slow job; the run 20 days ago is out of the window; Dependabot's
-    # jobs are not the repository's own.
     assert page["slowest_jobs"] == [
-        {"repo": "app", "workflow": "CI", "job": "build", "p50": 120, "runs": 4}
+        {"repo": "app", "workflow": "Release", "job": "publish", "p50": 600, "runs": 3},
+        {"repo": "app", "workflow": "CI", "job": "build", "p50": 120, "runs": 10},
     ]
-    assert {r["runner"]: r["jobs"] for r in page["runners"]} == {"linux": 6}

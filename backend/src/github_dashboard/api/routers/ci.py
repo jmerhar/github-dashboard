@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 from ... import features
 from ...billing import month_key, summarize
 from ...ci_state import CI_EVENTS
-from ...models import Repo, UsageItem, Workflow, WorkflowRun, utcnow
+from ...models import Repo, UsageItem, Workflow, WorkflowJob, WorkflowRun, utcnow
 from ..deps import DbDep, ServicesDep, get_session, require_feature
 from ..schemas import (
     CiOut,
@@ -36,8 +36,9 @@ router = APIRouter(
 WINDOW = timedelta(days=30)
 #: Runs drawn in each workflow's history.
 RECENT = 20
-#: How far back the slowest jobs look: recent enough to act on.
-SLOW_WINDOW = timedelta(days=14)
+#: The successful runs of each job the slowest jobs weigh: its latest, however long ago, so a
+#: slow job that runs rarely still shows, while one long run is outvoted.
+SLOW_LAST_RUNS = 10
 #: The fewest successful runs a job needs to be ranked, so one long run is not taken for a
 #: slow job.
 SLOW_MIN_RUNS = 3
@@ -127,25 +128,14 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
         )
     stats.sort(key=lambda s: (s.repo.lower(), s.name.lower()))
 
-    job_times: dict[tuple[str, str, str], list[int]] = defaultdict(list)
     runner_use: dict[str, list[int]] = defaultdict(list)
     for run in runs:
         if run.event not in OWN_EVENTS:
             continue
         for job in run.jobs:
-            if job.duration is None:
-                continue
-            runner_use[job.runner].append(job.duration)
-            if job.conclusion == "success" and run.created_at >= now - SLOW_WINDOW:
-                job_times[(run.repo.name, run.name, job.name)].append(job.duration)
-    slowest = sorted(
-        (
-            SlowJob(repo=r, workflow=w, job=j, p50=int(median(times)), runs=len(times))
-            for (r, w, j), times in job_times.items()
-            if len(times) >= SLOW_MIN_RUNS
-        ),
-        key=lambda job: (-job.p50, job.repo, job.workflow, job.job),
-    )[:10]
+            if job.duration is not None:
+                runner_use[job.runner].append(job.duration)
+    slowest = await _slowest(db, include_forks)
 
     # Every local calendar day the 30-day window touches, counted in dates rather than in
     # 24-hour steps, which skip or repeat a date where the clocks change.
@@ -202,6 +192,40 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
             for run in reversed(running)
         ],
     )
+
+
+async def _slowest(db: DbDep, include_forks: bool) -> list[SlowJob]:
+    """The ten slowest jobs: each by the median of its latest successful runs (up to
+    ``SLOW_LAST_RUNS``, of every run kept), with ``SLOW_MIN_RUNS`` at least, the repository's
+    own runs only."""
+    conditions = [
+        WorkflowJob.conclusion == "success",
+        WorkflowJob.duration.is_not(None),
+        WorkflowRun.event.in_(OWN_EVENTS),
+        Repo.archived.is_(False),
+    ]
+    if not include_forks:
+        conditions.append(Repo.fork.is_(False))
+    rows = await db.execute(
+        select(Repo.name, WorkflowRun.name, WorkflowJob.name, WorkflowJob.duration)
+        .join(WorkflowRun, WorkflowRun.id == WorkflowJob.run_id)
+        .join(Repo, Repo.id == WorkflowRun.repo_id)
+        .where(*conditions)
+        .order_by(WorkflowRun.created_at.desc())
+    )
+    times: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    for repo, workflow, job, seconds in rows:
+        latest = times[(repo, workflow, job)]
+        if len(latest) < SLOW_LAST_RUNS:
+            latest.append(seconds)
+    return sorted(
+        (
+            SlowJob(repo=r, workflow=w, job=j, p50=int(median(spans)), runs=len(spans))
+            for (r, w, j), spans in times.items()
+            if len(spans) >= SLOW_MIN_RUNS
+        ),
+        key=lambda job: (-job.p50, job.repo, job.workflow, job.job),
+    )[:10]
 
 
 async def _usage(db: DbDep, now, include_forks: bool) -> UsageOut | None:

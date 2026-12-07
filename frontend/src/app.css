@@ -323,19 +323,20 @@ table.jobs .error-text { display: block; margin-top: 0.2rem; color: var(--danger
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--line);
 }
 .finding:first-child { border-top: 0; }
-.finding .what { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; align-items: center; flex: 1 1 24rem; }
-.finding .what > small { grid-column: 2; }
+/* The first column, as wide in every row so the titles line up: severity, and what it is about. */
+.finding .kind { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; width: 7.5rem; flex: none; }
+.finding .what { display: flex; flex-direction: column; gap: 0.15rem; flex: 1 1 20rem; min-width: 0; }
 .finding .headline { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
 .finding .headline a { color: var(--text); }
 .finding .headline a:hover { color: var(--accent); }
 .finding .detail { color: var(--muted); }
-.finding .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.finding .actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-self: center; }
 .finding .actions button { margin: 0; }
 details.findings > summary { cursor: pointer; color: var(--muted); margin: 0.5rem 0 0.75rem; }
 
@@ -435,18 +436,13 @@ table.workflows tbody th small { display: block; }
 .switch-toggle[aria-checked="true"] .track { background: var(--accent); }
 .switch-toggle[aria-checked="true"] .thumb { transform: translateX(0.9rem); }
 
-/* What a finding is about: its category's icon and name, in neutral colours, beside its title. */
+/* What a finding is about: its category's icon and name, quiet beneath the severity. */
 .category {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  background: var(--bg);
+  gap: 0.3rem;
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 600;
   white-space: nowrap;
 }
 .chips { margin-bottom: 1rem; }
