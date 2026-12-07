@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LANGUAGE_KEY } from "../lib/language";
 import { ME, fakeApi, fakeAuthenticator, refuse } from "../testing";
 import Account from "./Account.svelte";
 
@@ -11,29 +10,18 @@ afterEach(() => {
 
 function account(answers: Record<string, unknown>, me = ME) {
   const { api, calls } = fakeApi({ "GET /auth/passkeys": [], ...answers });
-  const reload = vi.fn();
-  render(Account, { api, authenticator: fakeAuthenticator(), reload, me });
-  return { calls, reload };
+  render(Account, { api, authenticator: fakeAuthenticator(), me });
+  return { calls };
 }
 
 describe("Account", () => {
-  it("saves the name, and reloads into a newly chosen language", async () => {
-    const { calls, reload } = account({ "PUT /account": { ...ME, name: "Ana Silva", language: "pt-PT" } });
+  it("saves the name", async () => {
+    const { calls } = account({ "PUT /account": { ...ME, name: "Ana Silva" } });
     await fireEvent.input(screen.getByLabelText("Name"), { target: { value: "Ana Silva" } });
-    await fireEvent.change(screen.getByLabelText("Language"), { target: { value: "pt-PT" } });
     await fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form")!);
 
     expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
-    expect(calls.find((call) => call.method === "PUT")!.body).toEqual({ name: "Ana Silva", language: "pt-PT" });
-    expect(reload).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(LANGUAGE_KEY)).toBe("pt-PT");
-  });
-
-  it("keeps the language as it is when it did not change", async () => {
-    const { reload } = account({ "PUT /account": ME });
-    await fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form")!);
-    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
-    expect(reload).not.toHaveBeenCalled();
+    expect(calls.find((call) => call.method === "PUT")!.body).toEqual({ name: "Ana Silva" });
   });
 
   it("chooses a theme on this browser", async () => {

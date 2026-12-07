@@ -1,4 +1,4 @@
-"""The logged-in user's own account: their name and language, password, and a test notification."""
+"""The logged-in user's own account: their name, password, and a test notification."""
 
 from fastapi import APIRouter, HTTPException, status
 from jigkit.auth import PasswordTooShort, hash_password, verify_password
@@ -6,7 +6,7 @@ from jigkit.auth import PasswordTooShort, hash_password, verify_password
 from ...auth import SESSIONS
 from .. import cookies
 from ..deps import DbDep, ServicesDep, SessionDep
-from ..schemas import LANGUAGES, Me, MeUpdate, PasswordChange
+from ..schemas import Me, MeUpdate, PasswordChange
 
 router = APIRouter(prefix="/account", tags=["account"])
 
@@ -16,10 +16,9 @@ TITLE = "GitHub Dashboard"
 
 @router.put("")
 async def update_account(body: MeUpdate, session: SessionDep, services: ServicesDep) -> Me:
-    """Change the user's name, and the language the interface uses for them."""
+    """Change the user's name."""
     user = session.user
     user.name = body.name.strip()
-    user.language = body.language if body.language in LANGUAGES else None
     return cookies.describe(user, services.settings)
 
 

@@ -5,3 +5,85 @@
  */
 
 @import "@jmerhar/jigkit/styles/base.css";
+
+/* A state as a coloured word: CI, alerts, failures. */
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge.pass { color: var(--positive); background: var(--positive-bg); }
+.badge.fail { color: var(--danger); background: var(--danger-bg); }
+.badge.running { color: var(--warning); background: var(--warning-bg); }
+.badge.none { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+
+/* A quiet label beside a name: private, fork, archived. */
+.tag {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 400;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.toolbar .search { flex: 1 1 14rem; }
+.toolbar .search input { width: 100%; }
+.toolbar .sort { display: flex; gap: 0.4rem; align-items: center; }
+
+.segments { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.segments button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 0.3rem 0.7rem;
+}
+.segments button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.table-scroll { overflow-x: auto; }
+table.repos th[scope="row"] { font-weight: 600; min-width: 12rem; }
+table.repos .description {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  max-width: 32rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+}
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+
+.features { list-style: none; padding: 0; margin: 0; }
+.features li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.features li:first-child { border-top: 0; }
+.features .switch { display: flex; gap: 0.6rem; align-items: flex-start; flex: 1 1 18rem; }
+.features .switch small { display: block; color: var(--muted); }
+.features .param { display: flex; gap: 0.4rem; align-items: center; }
+.features .param input { width: 5rem; }

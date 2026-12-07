@@ -32,6 +32,5 @@ def describe(user: User, settings: Settings) -> Me:
         id=user.id,
         name=user.name,
         login=user.login,
-        language=user.language,
         notifications=bool(settings.notify_url),
     )

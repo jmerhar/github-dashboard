@@ -6,9 +6,6 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-#: The languages the interface is written in; a user's choice must be one of them.
-LANGUAGES = ("en", "pt-PT")
-
 
 class Out(BaseModel):
     """A response read straight from a table's row."""
@@ -26,7 +23,6 @@ class SetupIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     login: str = Field(min_length=1, max_length=100)
     password: str = Field(max_length=200)
-    language: str | None = None
 
 
 class LoginIn(BaseModel):
@@ -40,14 +36,12 @@ class Me(BaseModel):
     id: int
     name: str
     login: str
-    language: str | None
     #: Whether a test notification can be sent: NOTIFY_URL is set.
     notifications: bool
 
 
 class MeUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    language: str | None = None
 
 
 class PasswordChange(BaseModel):
@@ -81,14 +75,88 @@ class PasskeyLogin(BaseModel):
     credential: dict[str, Any]
 
 
-class NoteIn(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    body: str = Field("", max_length=20_000)
+class PullCounts(BaseModel):
+    """A repository's open pull requests by who opened them."""
+
+    dependabot: int = 0
+    #: Opened by the owner.
+    mine: int = 0
+    #: Opened by anyone else, people or other bots.
+    others: int = 0
 
 
-class NoteOut(Out):
-    id: int
-    title: str
-    body: str
+class RepoOut(BaseModel):
+    """One repository's row on the Repos page."""
+
+    name: str
+    url: str
+    description: str | None
+    private: bool
+    fork: bool
+    archived: bool
+    parent: str | None
+    language: str | None
+    stars: int
     created_at: datetime
-    updated_at: datetime
+    pushed_at: datetime | None
+    default_branch: str | None
+    head_sha: str | None
+    head_at: datetime | None
+    ci_state: str | None
+    release_tag: str | None
+    release_at: datetime | None
+    pulls: PullCounts
+    #: When GitHub turns Dependabot alerts off for want of activity: a year after the last push.
+    alerts_pause_at: datetime
+
+
+class FeatureOut(BaseModel):
+    """A feature's switch and thresholds, with their defaults."""
+
+    key: str
+    kind: str
+    enabled: bool
+    default: bool
+    params: dict[str, int | float | bool | str]
+    defaults: dict[str, int | float | bool | str]
+
+
+class FeatureIn(BaseModel):
+    enabled: bool
+    params: dict[str, int | float | bool | str] = Field(default_factory=dict)
+
+
+class JobOut(BaseModel):
+    """How one collector job last went."""
+
+    name: str
+    #: Seconds between runs.
+    every: float
+    #: Whether an enabled feature needs it; a job nothing needs is skipped.
+    needed: bool
+    last_started_at: datetime | None
+    last_success_at: datetime | None
+    last_error_at: datetime | None
+    last_error: str | None
+    failures: int
+
+
+class RateOut(BaseModel):
+    resource: str
+    limit: int
+    remaining: int
+    reset: datetime
+
+
+class StatusOut(BaseModel):
+    """What the collector is doing and what it is configured with."""
+
+    owner: str | None
+    #: Whether a token and an owner are set, so there is anything to collect.
+    configured: bool
+    packages_token: bool
+    heartbeat: bool
+    collector_enabled: bool
+    token_expires_at: datetime | None
+    rate: list[RateOut]
+    jobs: list[JobOut]

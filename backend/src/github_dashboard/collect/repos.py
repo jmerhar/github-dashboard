@@ -1,0 +1,159 @@
+"""The ``repos`` job: every repository of the owner, its default branch's checks and its open
+pull requests, in one paged GraphQL query.
+
+The combined check state comes from GraphQL's ``statusCheckRollup``, which folds check runs and
+commit statuses into one verdict and needs no Checks permission, which fine-grained tokens on
+personal accounts are not offered.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..github.client import GitHub
+from ..models import PullRequest, Repo, utcnow
+
+#: Repositories per page; each costs about one point of the GraphQL rate limit.
+PAGE_SIZE = 25
+#: Open pull requests read per repository; more than this are rare enough to leave out.
+PULLS_PER_REPO = 50
+
+QUERY = """
+query($owner: String!, $after: String, $first: Int!, $pulls: Int!) {
+  repositoryOwner(login: $owner) {
+    repositories(first: $first, after: $after, ownerAffiliations: [OWNER],
+                 orderBy: {field: NAME, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        databaseId name url description isPrivate isFork isArchived
+        createdAt pushedAt stargazerCount
+        primaryLanguage { name }
+        parent { nameWithOwner }
+        latestRelease { tagName publishedAt }
+        defaultBranchRef {
+          name
+          target { ... on Commit { oid committedDate statusCheckRollup { state } } }
+        }
+        pullRequests(states: OPEN, first: $pulls, orderBy: {field: CREATED_AT, direction: ASC}) {
+          nodes {
+            number title url isDraft createdAt updatedAt headRefOid
+            author { __typename login }
+            labels(first: 20) { nodes { name } }
+            commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+class OwnerNotFound(Exception):
+    """GitHub knows no account or organisation by the configured name."""
+
+
+class IncompleteAnswer(Exception):
+    """An answer with a repository missing, which must not be stored as the whole list."""
+
+
+async def fetch(github: GitHub, owner: str) -> list[dict[str, Any]]:
+    """Every repository node of ``owner``, page by page."""
+    nodes: list[dict[str, Any]] = []
+    after = None
+    while True:
+        data = await github.graphql(
+            QUERY, {"owner": owner, "after": after, "first": PAGE_SIZE, "pulls": PULLS_PER_REPO}
+        )
+        if data["repositoryOwner"] is None:
+            raise OwnerNotFound(f"no GitHub account or organisation named {owner!r}")
+        page = data["repositoryOwner"]["repositories"]
+        if any(node is None for node in page["nodes"]):
+            # A repository GitHub would not describe; storing the rest would delete it.
+            raise IncompleteAnswer("GitHub left a repository out of its answer")
+        nodes.extend(page["nodes"])
+        if not page["pageInfo"]["hasNextPage"]:
+            return nodes
+        after = page["pageInfo"]["endCursor"]
+
+
+async def store(db: AsyncSession, nodes: list[dict[str, Any]]) -> None:
+    """Make the stored repositories and pull requests match ``nodes``.
+
+    Repositories are matched by GitHub's id, so a rename keeps its history; one no longer listed
+    (deleted, transferred) is removed with its pull requests.
+    """
+    existing = {repo.github_id: repo for repo in (await db.execute(select(Repo))).scalars()}
+    now = utcnow()
+    seen = set()
+    for node in nodes:
+        seen.add(node["databaseId"])
+        repo = existing.get(node["databaseId"]) or Repo(github_id=node["databaseId"])
+        _fill(repo, node)
+        repo.synced_at = now
+        db.add(repo)
+        await db.flush()
+        await db.execute(delete(PullRequest).where(PullRequest.repo_id == repo.id))
+        db.add_all(_pull(repo.id, pull) for pull in node["pullRequests"]["nodes"])
+    gone = [repo for github_id, repo in existing.items() if github_id not in seen]
+    for repo in gone:
+        await db.delete(repo)
+
+
+def _fill(repo: Repo, node: dict[str, Any]) -> None:
+    """Copy one repository node onto its row."""
+    branch = node["defaultBranchRef"]
+    commit = (branch or {}).get("target") or {}
+    release = node["latestRelease"] or {}
+    repo.name = node["name"]
+    repo.url = node["url"]
+    repo.description = node["description"]
+    repo.private = node["isPrivate"]
+    repo.fork = node["isFork"]
+    repo.archived = node["isArchived"]
+    repo.parent = (node["parent"] or {}).get("nameWithOwner")
+    repo.language = (node["primaryLanguage"] or {}).get("name")
+    repo.stars = node["stargazerCount"]
+    repo.created_at = _time(node["createdAt"])
+    repo.pushed_at = _time(node["pushedAt"])
+    repo.default_branch = branch["name"] if branch else None
+    repo.head_sha = commit.get("oid")
+    repo.head_at = _time(commit.get("committedDate"))
+    repo.ci_state = _rollup(commit)
+    repo.release_tag = release.get("tagName")
+    repo.release_at = _time(release.get("publishedAt"))
+
+
+def _pull(repo_id: int, node: dict[str, Any]) -> PullRequest:
+    """One open pull request node as a row."""
+    author = node["author"] or {}
+    commits = node["commits"]["nodes"]
+    return PullRequest(
+        repo_id=repo_id,
+        number=node["number"],
+        title=node["title"],
+        url=node["url"],
+        author=author.get("login"),
+        author_is_bot=author.get("__typename") == "Bot",
+        draft=node["isDraft"],
+        labels=[label["name"] for label in node["labels"]["nodes"]],
+        head_sha=node["headRefOid"],
+        check_state=_rollup(commits[0]["commit"]) if commits else None,
+        created_at=_time(node["createdAt"]),
+        updated_at=_time(node["updatedAt"]),
+    )
+
+
+def _rollup(commit: dict[str, Any]) -> str | None:
+    """A commit's combined check state, or None when it has no checks at all."""
+    rollup = commit.get("statusCheckRollup")
+    return rollup["state"] if rollup else None
+
+
+def _time(value: str | None) -> datetime | None:
+    """A GitHub timestamp (ISO 8601, ending in Z) as an aware datetime."""
+    return datetime.fromisoformat(value) if value else None

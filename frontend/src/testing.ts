@@ -2,7 +2,7 @@
 
 import type { Authenticator } from "@jmerhar/jigkit/passkeys";
 import { vi } from "vitest";
-import { Api, type Me } from "./lib/api";
+import { Api, type Feature, type Me, type Repo, type Status } from "./lib/api";
 
 /** An answer: a body for 200, or a status with a body (a code for a refusal), or a function. */
 export type Answer = unknown | { status: number; body?: unknown } | ((body: unknown) => unknown);
@@ -10,7 +10,74 @@ export type Answer = unknown | { status: number; body?: unknown } | ((body: unkn
 /** A refusal with the API's code. */
 export const refuse = (status: number, detail: string) => ({ status, body: { detail } });
 
-export const ME: Me = { id: 1, name: "Ana", login: "ana", language: null, notifications: true };
+export const ME: Me = { id: 1, name: "Ana", login: "ana", notifications: true };
+
+/** The feature switches as a new installation has them. */
+export const FEATURES: Feature[] = [
+  { key: "page.repos", kind: "page", enabled: true, default: true, params: {}, defaults: {} },
+];
+
+/** The collector's status on a configured installation whose jobs have all run. */
+export const STATUS: Status = {
+  owner: "octo",
+  configured: true,
+  packages_token: true,
+  heartbeat: false,
+  collector_enabled: true,
+  token_expires_at: null,
+  rate: [{ resource: "graphql", limit: 5000, remaining: 4950, reset: "2026-12-07T19:00:00Z" }],
+  jobs: [
+    {
+      name: "repos",
+      every: 600,
+      needed: true,
+      last_started_at: "2026-12-07T17:55:00Z",
+      last_success_at: "2026-12-07T17:55:02Z",
+      last_error_at: null,
+      last_error: null,
+      failures: 0,
+    },
+    {
+      name: "snapshot",
+      every: 900,
+      needed: true,
+      last_started_at: null,
+      last_success_at: null,
+      last_error_at: null,
+      last_error: null,
+      failures: 0,
+    },
+  ],
+};
+
+/** A repository as the API lists it: public, green, pushed recently, with no pull requests. */
+export function repo(name: string, changes: Partial<Repo> = {}): Repo {
+  return {
+    name,
+    url: `https://github.test/octo/${name}`,
+    description: `The ${name} project`,
+    private: false,
+    fork: false,
+    archived: false,
+    parent: null,
+    language: "Python",
+    stars: 1,
+    created_at: "2025-01-10T09:00:00Z",
+    pushed_at: "2026-12-01T12:00:00Z",
+    default_branch: "main",
+    head_sha: "a".repeat(40),
+    head_at: "2026-12-01T11:59:00Z",
+    ci_state: "SUCCESS",
+    release_tag: "v1.0.0",
+    release_at: "2026-11-01T08:00:00Z",
+    pulls: { dependabot: 0, mine: 0, others: 0 },
+    alerts_pause_at: "2027-12-01T12:00:00Z",
+    ...changes,
+  };
+}
+
+/** What every page of a logged-in app asks for first, answered with a fresh installation. */
+export const READY = { "GET /setup": { required: false }, "GET /features": FEATURES, "GET /repos": [] };
 
 /** An Api whose requests are answered from `answers`, keyed "METHOD /path", and recorded. */
 export function fakeApi(answers: Record<string, Answer>) {

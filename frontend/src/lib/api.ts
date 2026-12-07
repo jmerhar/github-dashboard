@@ -10,8 +10,11 @@ export { ApiError } from "@jmerhar/jigkit/api";
 
 type Schemas = components["schemas"];
 export type Me = Schemas["Me"];
-export type Note = Schemas["NoteOut"];
-export type NoteIn = Schemas["NoteIn"];
+export type Repo = Schemas["RepoOut"];
+export type Feature = Schemas["FeatureOut"];
+export type FeatureIn = Schemas["FeatureIn"];
+export type Status = Schemas["StatusOut"];
+export type Job = Schemas["JobOut"];
 export type Passkey = Schemas["PasskeyOut"];
 export type SessionOut = Schemas["SessionOut"];
 
@@ -43,8 +46,11 @@ export class Api extends ApiClient {
   passkeyLoginOptions = () => this.request<Record<string, unknown>>("POST", "/auth/passkey-login/options");
   passkeyLogIn = (credential: unknown) => this.request<Me>("POST", "/auth/passkey-login", { credential });
 
-  notes = () => this.request<Note[]>("GET", "/notes");
-  createNote = (body: NoteIn) => this.request<Note>("POST", "/notes", body);
-  updateNote = (id: number, body: NoteIn) => this.request<Note>("PUT", `/notes/${id}`, body);
-  deleteNote = (id: number) => this.request<void>("DELETE", `/notes/${id}`);
+  repos = () => this.request<Repo[]>("GET", "/repos");
+
+  features = () => this.request<Feature[]>("GET", "/features");
+  updateFeature = (key: string, body: FeatureIn) => this.request<Feature>("PUT", `/features/${key}`, body);
+
+  status = () => this.request<Status>("GET", "/status");
+  refresh = () => this.request<void>("POST", "/status/refresh");
 }

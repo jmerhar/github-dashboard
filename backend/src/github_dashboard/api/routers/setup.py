@@ -8,7 +8,7 @@ from ...auth import SESSIONS
 from ...models import User
 from .. import cookies
 from ..deps import DbDep, ServicesDep
-from ..schemas import LANGUAGES, Me, SetupIn, SetupState
+from ..schemas import Me, SetupIn, SetupState
 
 router = APIRouter(prefix="/setup", tags=["setup"])
 
@@ -45,7 +45,6 @@ async def set_up(
             name=body.name.strip(),
             login=body.login.strip().lower(),
             password_hash=password_hash,
-            language=body.language if body.language in LANGUAGES else None,
         )
         db.add(user)
         await db.flush()

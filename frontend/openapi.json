@@ -1,6 +1,110 @@
 {
   "components": {
     "schemas": {
+      "FeatureIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "FeatureIn",
+        "type": "object"
+      },
+      "FeatureOut": {
+        "description": "A feature's switch and thresholds, with their defaults.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Defaults",
+            "type": "object"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "enabled",
+          "default",
+          "params",
+          "defaults"
+        ],
+        "title": "FeatureOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -50,6 +154,86 @@
         "title": "Health",
         "type": "object"
       },
+      "JobOut": {
+        "description": "How one collector job last went.",
+        "properties": {
+          "every": {
+            "title": "Every",
+            "type": "number"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error At"
+          },
+          "last_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Started At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "every",
+          "needed",
+          "last_started_at",
+          "last_success_at",
+          "last_error_at",
+          "last_error",
+          "failures"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "login": {
@@ -77,17 +261,6 @@
             "title": "Id",
             "type": "integer"
           },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
           "login": {
             "title": "Login",
             "type": "string"
@@ -105,7 +278,6 @@
           "id",
           "name",
           "login",
-          "language",
           "notifications"
         ],
         "title": "Me",
@@ -113,17 +285,6 @@
       },
       "MeUpdate": {
         "properties": {
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -135,62 +296,6 @@
           "name"
         ],
         "title": "MeUpdate",
-        "type": "object"
-      },
-      "NoteIn": {
-        "properties": {
-          "body": {
-            "default": "",
-            "maxLength": 20000,
-            "title": "Body",
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "title": "NoteIn",
-        "type": "object"
-      },
-      "NoteOut": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "body",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "NoteOut",
         "type": "object"
       },
       "PasskeyIn": {
@@ -286,6 +391,235 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PullCounts": {
+        "description": "A repository's open pull requests by who opened them.",
+        "properties": {
+          "dependabot": {
+            "default": 0,
+            "title": "Dependabot",
+            "type": "integer"
+          },
+          "mine": {
+            "default": 0,
+            "title": "Mine",
+            "type": "integer"
+          },
+          "others": {
+            "default": 0,
+            "title": "Others",
+            "type": "integer"
+          }
+        },
+        "title": "PullCounts",
+        "type": "object"
+      },
+      "RateOut": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "reset": {
+            "format": "date-time",
+            "title": "Reset",
+            "type": "string"
+          },
+          "resource": {
+            "title": "Resource",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource",
+          "limit",
+          "remaining",
+          "reset"
+        ],
+        "title": "RateOut",
+        "type": "object"
+      },
+      "RepoOut": {
+        "description": "One repository's row on the Repos page.",
+        "properties": {
+          "alerts_pause_at": {
+            "format": "date-time",
+            "title": "Alerts Pause At",
+            "type": "string"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "ci_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci State"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "default_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "fork": {
+            "title": "Fork",
+            "type": "boolean"
+          },
+          "head_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head At"
+          },
+          "head_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Sha"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "private": {
+            "title": "Private",
+            "type": "boolean"
+          },
+          "pulls": {
+            "$ref": "#/components/schemas/PullCounts"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "release_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release At"
+          },
+          "release_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Tag"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "description",
+          "private",
+          "fork",
+          "archived",
+          "parent",
+          "language",
+          "stars",
+          "created_at",
+          "pushed_at",
+          "default_branch",
+          "head_sha",
+          "head_at",
+          "ci_state",
+          "release_tag",
+          "release_at",
+          "pulls",
+          "alerts_pause_at"
+        ],
+        "title": "RepoOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "created_at": {
@@ -323,17 +657,6 @@
       },
       "SetupIn": {
         "properties": {
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
           "login": {
             "maxLength": 100,
             "minLength": 1,
@@ -372,6 +695,76 @@
           "required"
         ],
         "title": "SetupState",
+        "type": "object"
+      },
+      "StatusOut": {
+        "description": "What the collector is doing and what it is configured with.",
+        "properties": {
+          "collector_enabled": {
+            "title": "Collector Enabled",
+            "type": "boolean"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "heartbeat": {
+            "title": "Heartbeat",
+            "type": "boolean"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "packages_token": {
+            "title": "Packages Token",
+            "type": "boolean"
+          },
+          "rate": {
+            "items": {
+              "$ref": "#/components/schemas/RateOut"
+            },
+            "title": "Rate",
+            "type": "array"
+          },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          }
+        },
+        "required": [
+          "owner",
+          "configured",
+          "packages_token",
+          "heartbeat",
+          "collector_enabled",
+          "token_expires_at",
+          "rate",
+          "jobs"
+        ],
+        "title": "StatusOut",
         "type": "object"
       },
       "ValidationError": {
@@ -425,7 +818,7 @@
   "paths": {
     "/api/account": {
       "put": {
-        "description": "Change the user's name, and the language the interface uses for them.",
+        "description": "Change the user's name.",
         "operationId": "update_account_api_account_put",
         "requestBody": {
           "content": {
@@ -848,6 +1241,85 @@
         ]
       }
     },
+    "/api/features": {
+      "get": {
+        "description": "Every feature, in the order the interface lists them.",
+        "operationId": "list_features_api_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeatureOut"
+                  },
+                  "title": "Response List Features Api Features Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Features",
+        "tags": [
+          "features"
+        ]
+      }
+    },
+    "/api/features/{key}": {
+      "put": {
+        "description": "Switch a feature on or off and set its thresholds.\n\nOnly what differs from the defaults is stored, so a default changed in a later release\nreaches every feature left at it. A threshold the feature does not have, or of another type\nthan its default, is refused with 422.",
+        "operationId": "update_feature_api_features__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeatureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Feature",
+        "tags": [
+          "features"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "description": "Report that the process is up and its database answers.",
@@ -880,19 +1352,19 @@
         ]
       }
     },
-    "/api/notes": {
+    "/api/repos": {
       "get": {
-        "description": "This user's notes, the most recently changed first.",
-        "operationId": "list_notes_api_notes_get",
+        "description": "Every repository the last sync saw, by name.",
+        "operationId": "list_repos_api_repos_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/NoteOut"
+                    "$ref": "#/components/schemas/RepoOut"
                   },
-                  "title": "Response List Notes Api Notes Get",
+                  "title": "Response List Repos Api Repos Get",
                   "type": "array"
                 }
               }
@@ -900,136 +1372,9 @@
             "description": "Successful Response"
           }
         },
-        "summary": "List Notes",
+        "summary": "List Repos",
         "tags": [
-          "notes"
-        ]
-      },
-      "post": {
-        "description": "Keep a new note.",
-        "operationId": "create_note_api_notes_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Create Note",
-        "tags": [
-          "notes"
-        ]
-      }
-    },
-    "/api/notes/{note_id}": {
-      "delete": {
-        "description": "Delete a note.",
-        "operationId": "delete_note_api_notes__note_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "note_id",
-            "required": true,
-            "schema": {
-              "title": "Note Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Note",
-        "tags": [
-          "notes"
-        ]
-      },
-      "put": {
-        "description": "Change a note.",
-        "operationId": "update_note_api_notes__note_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "note_id",
-            "required": true,
-            "schema": {
-              "title": "Note Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Update Note",
-        "tags": [
-          "notes"
+          "repos"
         ]
       }
     },
@@ -1092,6 +1437,48 @@
         "summary": "Set Up",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/api/status": {
+      "get": {
+        "description": "Each job's last run, the rate limit left, and what is configured.",
+        "operationId": "collector_status_api_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Collector Status",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/status/refresh": {
+      "post": {
+        "description": "Run every collector job now, rather than when it is next due.",
+        "operationId": "refresh_api_status_refresh_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "status"
         ]
       }
     }

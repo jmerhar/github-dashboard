@@ -4,8 +4,8 @@
 # image rather than naming a build context. Building from source is docker-compose.build.yml,
 # which `make up` adds.
 #
-# Everything mutable lives in ./data: the database. Back that directory up and there is nothing
-# else to keep.
+# Everything mutable lives in ./data: the database and its nightly copies in ./data/backups. Back
+# that directory up and there is nothing else to keep.
 services:
   github-dashboard:
     # The release line: every release that keeps these settings and the stored data working.
@@ -40,6 +40,23 @@ services:
       #   NOTIFY_URL=mailto://user:password@smtp.example.com:587/?to=me@example.com
       # or NOTIFY_URL_FILE naming a file that holds one (a Docker secret). Unset, none are sent.
       NOTIFY_URL: ${NOTIFY_URL:-}
+      # The account or organisation whose repositories are watched.
+      GITHUB_OWNER: ${GITHUB_OWNER:-}
+      # A fine-grained token covering that owner's repositories, every permission read-only:
+      # Metadata, Contents, Pull requests, Actions, Commit statuses, Dependabot alerts, Secret
+      # scanning alerts, Code scanning alerts and Administration, plus the account permission Plan
+      # for billing. Prefer GITHUB_TOKEN_FILE naming a file that holds it (a Docker secret).
+      # `docker compose exec github-dashboard python -m github_dashboard probe` checks it.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # Optional: a classic token with only read:packages, for container images, which
+      # fine-grained tokens cannot read. Or GITHUB_PACKAGES_TOKEN_FILE.
+      GITHUB_PACKAGES_TOKEN: ${GITHUB_PACKAGES_TOKEN:-}
+      # Optional: a push monitor's URL (Uptime Kuma, healthchecks.io), called after each round of
+      # collection that fully succeeded. Or HEARTBEAT_URL_FILE.
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      # When the nightly copy of the database is made (local time), and how many are kept.
+      SNAPSHOT_AT: ${SNAPSHOT_AT:-03:30}
+      SNAPSHOTS_KEPT: ${SNAPSHOTS_KEPT:-7}
     ports:
       # Loopback, for a reverse proxy to publish. Until the first account is made, the first
       # person to open the interface makes it, so finish setup before anyone else can reach it.

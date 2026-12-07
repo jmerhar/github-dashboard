@@ -5,11 +5,11 @@ describe("Api", () => {
   it("names each endpoint the interface uses", async () => {
     const { api, calls } = fakeApi({});
     await api.setupState();
-    await api.setUp({ name: "A", login: "a", password: "p", language: null });
+    await api.setUp({ name: "A", login: "a", password: "p" });
     await api.logIn("a", "p");
     await api.logOut();
     await api.me();
-    await api.updateAccount({ name: "A", language: null });
+    await api.updateAccount({ name: "A" });
     await api.changePassword("old", "new");
     await api.testNotification();
     await api.passkeys();
@@ -18,10 +18,11 @@ describe("Api", () => {
     await api.removePasskey(3);
     await api.passkeyLoginOptions();
     await api.passkeyLogIn({ id: "c" });
-    await api.notes();
-    await api.createNote({ title: "t", body: "" });
-    await api.updateNote(4, { title: "t", body: "" });
-    await api.deleteNote(4);
+    await api.repos();
+    await api.features();
+    await api.updateFeature("page.repos", { enabled: false, params: {} });
+    await api.status();
+    await api.refresh();
 
     expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       "GET /setup",
@@ -38,10 +39,11 @@ describe("Api", () => {
       "DELETE /auth/passkeys/3",
       "POST /auth/passkey-login/options",
       "POST /auth/passkey-login",
-      "GET /notes",
-      "POST /notes",
-      "PUT /notes/4",
-      "DELETE /notes/4",
+      "GET /repos",
+      "GET /features",
+      "PUT /features/page.repos",
+      "GET /status",
+      "POST /status/refresh",
     ]);
     expect(calls[6]!.body).toEqual({ current: "old", new: "new" });
   });

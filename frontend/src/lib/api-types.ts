@@ -14,7 +14,7 @@ export interface paths {
         get?: never;
         /**
          * Update Account
-         * @description Change the user's name, and the language the interface uses for them.
+         * @description Change the user's name.
          */
         put: operations["update_account_api_account_put"];
         post?: never;
@@ -275,6 +275,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Features
+         * @description Every feature, in the order the interface lists them.
+         */
+        get: operations["list_features_api_features_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/features/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Feature
+         * @description Switch a feature on or off and set its thresholds.
+         *
+         *     Only what differs from the defaults is stored, so a default changed in a later release
+         *     reaches every feature left at it. A threshold the feature does not have, or of another type
+         *     than its default, is refused with 422.
+         */
+        put: operations["update_feature_api_features__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -295,7 +339,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/notes": {
+    "/api/repos": {
         parameters: {
             query?: never;
             header?: never;
@@ -303,41 +347,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Notes
-         * @description This user's notes, the most recently changed first.
+         * List Repos
+         * @description Every repository the last sync saw, by name.
          */
-        get: operations["list_notes_api_notes_get"];
+        get: operations["list_repos_api_repos_get"];
         put?: never;
-        /**
-         * Create Note
-         * @description Keep a new note.
-         */
-        post: operations["create_note_api_notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notes/{note_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update Note
-         * @description Change a note.
-         */
-        put: operations["update_note_api_notes__note_id__put"];
         post?: never;
-        /**
-         * Delete Note
-         * @description Delete a note.
-         */
-        delete: operations["delete_note_api_notes__note_id__delete"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -370,10 +386,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Collector Status
+         * @description Each job's last run, the rate limit left, and what is configured.
+         */
+        get: operations["collector_status_api_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/status/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh
+         * @description Run every collector job now, rather than when it is next due.
+         */
+        post: operations["refresh_api_status_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** FeatureIn */
+        FeatureIn: {
+            /** Enabled */
+            enabled: boolean;
+            /** Params */
+            params?: {
+                [key: string]: number | boolean | string;
+            };
+        };
+        /**
+         * FeatureOut
+         * @description A feature's switch and thresholds, with their defaults.
+         */
+        FeatureOut: {
+            /** Default */
+            default: boolean;
+            /** Defaults */
+            defaults: {
+                [key: string]: number | boolean | string;
+            };
+            /** Enabled */
+            enabled: boolean;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Params */
+            params: {
+                [key: string]: number | boolean | string;
+            };
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -393,6 +480,28 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * JobOut
+         * @description How one collector job last went.
+         */
+        JobOut: {
+            /** Every */
+            every: number;
+            /** Failures */
+            failures: number;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Error At */
+            last_error_at: string | null;
+            /** Last Started At */
+            last_started_at: string | null;
+            /** Last Success At */
+            last_success_at: string | null;
+            /** Name */
+            name: string;
+            /** Needed */
+            needed: boolean;
+        };
         /** LoginIn */
         LoginIn: {
             /** Login */
@@ -407,8 +516,6 @@ export interface components {
         Me: {
             /** Id */
             id: number;
-            /** Language */
-            language: string | null;
             /** Login */
             login: string;
             /** Name */
@@ -418,39 +525,8 @@ export interface components {
         };
         /** MeUpdate */
         MeUpdate: {
-            /** Language */
-            language?: string | null;
             /** Name */
             name: string;
-        };
-        /** NoteIn */
-        NoteIn: {
-            /**
-             * Body
-             * @default
-             */
-            body: string;
-            /** Title */
-            title: string;
-        };
-        /** NoteOut */
-        NoteOut: {
-            /** Body */
-            body: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Id */
-            id: number;
-            /** Title */
-            title: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
         };
         /**
          * PasskeyIn
@@ -492,6 +568,90 @@ export interface components {
             /** New */
             new: string;
         };
+        /**
+         * PullCounts
+         * @description A repository's open pull requests by who opened them.
+         */
+        PullCounts: {
+            /**
+             * Dependabot
+             * @default 0
+             */
+            dependabot: number;
+            /**
+             * Mine
+             * @default 0
+             */
+            mine: number;
+            /**
+             * Others
+             * @default 0
+             */
+            others: number;
+        };
+        /** RateOut */
+        RateOut: {
+            /** Limit */
+            limit: number;
+            /** Remaining */
+            remaining: number;
+            /**
+             * Reset
+             * Format: date-time
+             */
+            reset: string;
+            /** Resource */
+            resource: string;
+        };
+        /**
+         * RepoOut
+         * @description One repository's row on the Repos page.
+         */
+        RepoOut: {
+            /**
+             * Alerts Pause At
+             * Format: date-time
+             */
+            alerts_pause_at: string;
+            /** Archived */
+            archived: boolean;
+            /** Ci State */
+            ci_state: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Default Branch */
+            default_branch: string | null;
+            /** Description */
+            description: string | null;
+            /** Fork */
+            fork: boolean;
+            /** Head At */
+            head_at: string | null;
+            /** Head Sha */
+            head_sha: string | null;
+            /** Language */
+            language: string | null;
+            /** Name */
+            name: string;
+            /** Parent */
+            parent: string | null;
+            /** Private */
+            private: boolean;
+            pulls: components["schemas"]["PullCounts"];
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Release At */
+            release_at: string | null;
+            /** Release Tag */
+            release_tag: string | null;
+            /** Stars */
+            stars: number;
+            /** Url */
+            url: string;
+        };
         /** SessionOut */
         SessionOut: {
             /**
@@ -516,8 +676,6 @@ export interface components {
         };
         /** SetupIn */
         SetupIn: {
-            /** Language */
-            language?: string | null;
             /** Login */
             login: string;
             /** Name */
@@ -532,6 +690,28 @@ export interface components {
         SetupState: {
             /** Required */
             required: boolean;
+        };
+        /**
+         * StatusOut
+         * @description What the collector is doing and what it is configured with.
+         */
+        StatusOut: {
+            /** Collector Enabled */
+            collector_enabled: boolean;
+            /** Configured */
+            configured: boolean;
+            /** Heartbeat */
+            heartbeat: boolean;
+            /** Jobs */
+            jobs: components["schemas"]["JobOut"][];
+            /** Owner */
+            owner: string | null;
+            /** Packages Token */
+            packages_token: boolean;
+            /** Rate */
+            rate: components["schemas"]["RateOut"][];
+            /** Token Expires At */
+            token_expires_at: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -916,6 +1096,61 @@ export interface operations {
             };
         };
     };
+    list_features_api_features_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"][];
+                };
+            };
+        };
+    };
+    update_feature_api_features__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeatureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -945,7 +1180,7 @@ export interface operations {
             };
         };
     };
-    list_notes_api_notes_get: {
+    list_repos_api_repos_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -960,104 +1195,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NoteOut"][];
-                };
-            };
-        };
-    };
-    create_note_api_notes_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NoteOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_note_api_notes__note_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                note_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NoteOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_note_api_notes__note_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                note_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["RepoOut"][];
                 };
             };
         };
@@ -1111,6 +1249,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    collector_status_api_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    refresh_api_status_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

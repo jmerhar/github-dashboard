@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import httpx
 import pytest
+from fakes import FakeGitHub
 from fastapi import FastAPI
 from jigkit.web import WRITE_HEADER
 
@@ -34,10 +35,31 @@ PASSWORD = "correct horse battery"
 NOTIFY_URL = "ntfy://ntfy.test/github-dashboard"
 
 
+#: The owner the tests' GitHub account is called.
+OWNER = "octo"
+
+
 @pytest.fixture
 def settings(data_dir: Path) -> Settings:
-    """Settings pointed at the throwaway directory, serving no built interface."""
-    return Settings(data_dir=data_dir, static_dir=None, notify_url=NOTIFY_URL)
+    """Settings pointed at the throwaway directory, serving no built interface.
+
+    The collector is off, so nothing polls in the background: the tests run its jobs themselves.
+    """
+    return Settings(
+        data_dir=data_dir,
+        static_dir=None,
+        notify_url=NOTIFY_URL,
+        github_owner=OWNER,
+        github_token="test-token",
+        github_api_url=FakeGitHub.URL,
+        scheduler_enabled=False,
+    )
+
+
+@pytest.fixture
+def github() -> FakeGitHub:
+    """GitHub's API as the tests script it; a request nothing answers fails the test."""
+    return FakeGitHub()
 
 
 @pytest.fixture
@@ -49,13 +71,15 @@ def sender() -> RecordingSender:
 
 
 @pytest.fixture
-async def app(settings: Settings, sender: RecordingSender) -> AsyncIterator[FastAPI]:
+async def app(
+    settings: Settings, sender: RecordingSender, github: FakeGitHub
+) -> AsyncIterator[FastAPI]:
     """The application with its lifespan running and its schema created from the models.
 
     ``create_all`` rather than the migrations: test_migrations.py checks separately that the
     migrations produce exactly this schema.
     """
-    application = create_app(settings, sender)
+    application = create_app(settings, sender, github.transport)
     async with application.router.lifespan_context(application):
         async with application.state.services.engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)

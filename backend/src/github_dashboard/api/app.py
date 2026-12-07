@@ -1,8 +1,11 @@
 """The application factory."""
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI, Request
 from jigkit.notify import Sender
 from jigkit.web import (
@@ -18,31 +21,45 @@ from .. import __summary__, __version__
 from ..auth import WRITE_HEADER_VALUE
 from ..config import Settings, get_settings
 from .deps import build_services
-from .routers import account, auth, notes, passkeys, setup
+from .routers import account, auth, features, passkeys, repos, setup, status
 
 API_PREFIX = "/api"
-#: The app's name and description in each language the interface has, for its manifest.
+#: The app's name and description, for its manifest.
 APP_NAME = "GitHub Dashboard"
-WORDS = {"en": (APP_NAME, __summary__), "pt-PT": (APP_NAME, __summary__)}
+WORDS = {"en": (APP_NAME, __summary__)}
 #: The splash screen behind the icon while the app opens, and the colour of the system bars.
 BACKGROUND = "#f7f6f2"
 THEME = "#2f6f5e"
 
 
-def create_app(settings: Settings | None = None, sender: Sender | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    sender: Sender | None = None,
+    transport: httpx2.AsyncBaseTransport | None = None,
+) -> FastAPI:
     """Build the application for ``settings``, or the environment's when none are given.
 
-    ``sender`` delivers notifications; Apprise unless a test passes its own.
+    ``sender`` delivers notifications; Apprise unless a test passes its own. ``transport``
+    carries the requests to GitHub and the push monitor; the network unless a test passes one.
     """
     settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        services = build_services(settings, sender)
+        services = build_services(settings, sender, transport)
         app.state.services = services
+        heartbeat = services.collector.heartbeat
+        beating = asyncio.create_task(heartbeat.run()) if heartbeat else None
+        services.collector.start()
         try:
             yield
         finally:
+            await services.collector.stop()
+            if beating is not None:
+                beating.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await beating
+            await services.http.aclose()
             await services.engine.dispose()
 
     app = FastAPI(
@@ -58,9 +75,9 @@ def create_app(settings: Settings | None = None, sender: Sender | None = None) -
         health_router(check_database, version=__version__, revision=settings.revision),
         prefix=API_PREFIX,
     )
-    # Each route that acts on an account asks for the session itself (SessionDep or UserDep);
-    # setup and the two logins are the only routes open without one.
-    for module in (setup, auth, passkeys, account, notes):
+    # Each route asks for the session itself (SessionDep, or get_session on its router); setup
+    # and the two logins are the only routes open without one.
+    for module in (setup, auth, passkeys, account, features, repos, status):
         app.include_router(module.router, prefix=API_PREFIX)
     # Every write needs the interface's header and, with an Origin, the app's own; with the
     # SameSite=Lax session cookie this is the second of two locks against cross-site writes.

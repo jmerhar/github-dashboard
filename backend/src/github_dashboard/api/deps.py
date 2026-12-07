@@ -1,21 +1,26 @@
 """Request dependencies and the services the application holds for its lifetime."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Annotated
 
+import httpx2
 from fastapi import Depends, HTTPException, Request, status
 from jigkit.auth import LoginThrottle
 from jigkit.auth.passkeys import Ceremonies
 from jigkit.db import create_engine, create_sessionmaker, session_scope
+from jigkit.heartbeat import Heartbeat
 from jigkit.notify import AppriseSender, Sender
 from jigkit.refusals import NOT_AUTHENTICATED
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from .. import features
 from ..auth import SESSION_COOKIE, SESSIONS
+from ..collect import Collector
 from ..config import Settings
-from ..models import Session, User
+from ..github.client import GitHub
+from ..models import Session
 
 
 @dataclass
@@ -27,6 +32,9 @@ class Services:
     sessionmaker: async_sessionmaker[AsyncSession]
     throttle: LoginThrottle
     sender: Sender
+    #: The HTTP client GitHub's API and the heartbeat share, closed at shutdown.
+    http: httpx2.AsyncClient
+    collector: Collector
     #: Passkey challenges waiting for the authenticator's answer.
     ceremonies: Ceremonies = field(default_factory=Ceremonies)
     #: Held while the first account is made, so two browsers racing through setup cannot both
@@ -34,15 +42,40 @@ class Services:
     setup_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
-def build_services(settings: Settings, sender: Sender | None = None) -> Services:
-    """Build the services for ``settings``. Opens no connection until one is used."""
+#: The most often the heartbeat calls its monitor, in seconds.
+HEARTBEAT_INTERVAL = 60.0
+
+
+def build_services(
+    settings: Settings,
+    sender: Sender | None = None,
+    transport: httpx2.AsyncBaseTransport | None = None,
+) -> Services:
+    """Build the services for ``settings``. Opens no connection until one is used.
+
+    ``transport`` carries the HTTP requests to GitHub and the push monitor; tests pass a mock.
+    """
     engine = create_engine(settings.resolved_database_url)
+    sessionmaker = create_sessionmaker(engine)
+    http = httpx2.AsyncClient(transport=transport)
+    github = (
+        GitHub(http, settings.github_token, api_url=settings.github_api_url)
+        if settings.github_token and settings.github_owner
+        else None
+    )
+    heartbeat = (
+        Heartbeat(http, settings.heartbeat_url, interval_seconds=HEARTBEAT_INTERVAL)
+        if settings.heartbeat_url
+        else None
+    )
     return Services(
         settings=settings,
         engine=engine,
-        sessionmaker=create_sessionmaker(engine),
+        sessionmaker=sessionmaker,
         throttle=LoginThrottle(settings.login_attempts_per_minute),
         sender=sender or AppriseSender(),
+        http=http,
+        collector=Collector(settings, engine, sessionmaker, github, heartbeat),
     )
 
 
@@ -75,14 +108,17 @@ async def get_session(request: Request, db: DbDep) -> Session:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-async def get_user(session: SessionDep) -> User:
-    """The user logged in."""
-    return session.user
-
-
-UserDep = Annotated[User, Depends(get_user)]
-
-
 def client_address(request: Request) -> str:
     """The address the login throttle counts: the client uvicorn believes behind its proxies."""
     return request.client.host if request.client else "unknown"
+
+
+def require_feature(key: str) -> Callable[..., Awaitable[None]]:
+    """A dependency that answers 404 ``feature_off`` while the feature ``key`` is switched off,
+    so a page that is off is gone from the API as well as the interface."""
+
+    async def check(db: DbDep) -> None:
+        if not (await features.load(db))[key].enabled:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "feature_off")
+
+    return check

@@ -24,6 +24,27 @@ class Settings(AppSettings):
     notify_url: str | None = None
     notify_url_file: Path | None = None
 
+    #: The account or organisation whose repositories the dashboard watches.
+    github_owner: str | None = None
+    #: A read-only fine-grained token covering the owner's repositories.
+    github_token: str | None = None
+    github_token_file: Path | None = None
+    #: A classic token with only ``read:packages``, for container images; fine-grained tokens
+    #: cannot use the Packages API. Optional: without it, image versions come from release tags.
+    github_packages_token: str | None = None
+    github_packages_token_file: Path | None = None
+    #: The REST and GraphQL API's root; GitHub Enterprise Server has its own.
+    github_api_url: str = "https://api.github.com"
+
+    #: A push monitor's URL, called after each round of the collector that fully succeeded. It
+    #: carries the monitor's token, so it can be read from a file.
+    heartbeat_url: str | None = None
+    heartbeat_url_file: Path | None = None
+
+    #: When the nightly copy of the database is made (local time, HH:MM), and how many are kept.
+    snapshot_at: str = "03:30"
+    snapshots_kept: int = 7
+
 
 @lru_cache
 def get_settings() -> Settings:

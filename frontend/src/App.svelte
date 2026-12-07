@@ -4,50 +4,42 @@
   import { browserAuthenticator, type Authenticator } from "@jmerhar/jigkit/passkeys";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
-  import Globe from "@lucide/svelte/icons/globe";
   import LogOut from "@lucide/svelte/icons/log-out";
   import Monitor from "@lucide/svelte/icons/monitor";
   import Moon from "@lucide/svelte/icons/moon";
-  import StickyNote from "@lucide/svelte/icons/sticky-note";
+  import FolderGit from "@lucide/svelte/icons/folder-git-2";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import Sun from "@lucide/svelte/icons/sun";
   import User from "@lucide/svelte/icons/user";
   import { onMount } from "svelte";
-  import { Api, ApiError, type Me } from "./lib/api";
+  import { Api, ApiError, type Feature, type Me } from "./lib/api";
   import { errorMessage } from "./lib/errors";
-  import { chooseLanguage, chosenLanguage } from "./lib/language";
   import { memory } from "./lib/passkeys";
   import { preferences } from "./lib/preferences.svelte";
   import { chooseTheme, type Theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
-  import type { Locale } from "./paraglide/runtime.js";
   import Account from "./pages/Account.svelte";
-  import Notes from "./pages/Notes.svelte";
+  import Repos from "./pages/Repos.svelte";
+  import Settings from "./pages/Settings.svelte";
 
-  let {
-    api = new Api(),
-    authenticator = browserAuthenticator,
-    reload = () => location.reload(),
-  }: { api?: Api; authenticator?: Authenticator; reload?: () => void } = $props();
+  let { api = new Api(), authenticator = browserAuthenticator }: { api?: Api; authenticator?: Authenticator } =
+    $props();
 
   /** What the app is showing. */
   let stage = $state<"loading" | "setup" | "login" | "ready" | "error">("loading");
-  /** The page shown, from the address: #/account, or the notes. */
-  const pageOf = (hash: string) => (hash === "#/account" ? "account" : "notes");
-  let page = $state<"notes" | "account">(pageOf(location.hash));
+  type Page = "repos" | "settings" | "account";
+  /** The page the address asks for: #/account, #/settings, or the repositories. */
+  const pageOf = (hash: string): Page =>
+    hash === "#/account" ? "account" : hash === "#/settings" ? "settings" : "repos";
+  let asked = $state<Page>(pageOf(location.hash));
   let me = $state<Me | null>(null);
+  let features = $state<Feature[]>([]);
+  /** Whether a page's switch is on; the account and the settings cannot be switched off. */
+  const enabled = (key: string) => features.find((feature) => feature.key === key)?.enabled ?? false;
+  /** The page shown: the one asked for, or the settings when that page is switched off. */
+  const page = $derived<Page>(asked === "repos" && !enabled("page.repos") ? "settings" : asked);
   let problem = $state("");
   let offerPasskey = $state(false);
-
-  /**
-   * Follow the language saved on the account when this browser has chosen none, or another:
-   * Paraglide reads its messages once per page, so this reloads. Returns whether it did.
-   */
-  function followAccountLanguage(): boolean {
-    const wanted = me?.language as Locale | null | undefined;
-    if (!wanted || wanted === chosenLanguage()) return false;
-    chooseLanguage(wanted, reload);
-    return true;
-  }
 
   async function start(): Promise<void> {
     try {
@@ -56,7 +48,8 @@
         return;
       }
       me = await api.me();
-      if (!followAccountLanguage()) stage = "ready";
+      await loadFeatures();
+      stage = "ready";
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) stage = "login";
       else {
@@ -66,8 +59,20 @@
     }
   }
 
-  function loggedIn(): void {
-    if (!followAccountLanguage()) stage = "ready";
+  /** The feature switches, which decide the pages offered. */
+  async function loadFeatures(): Promise<void> {
+    features = await api.features();
+  }
+
+  async function loggedIn(): Promise<void> {
+    try {
+      await loadFeatures();
+    } catch (failure) {
+      problem = errorMessage(failure);
+      stage = "error";
+      return;
+    }
+    stage = "ready";
   }
 
   const switches = $derived<NavSwitch[]>([
@@ -84,24 +89,7 @@
         chooseTheme(preferences.theme);
       },
     },
-    {
-      label: m.field_language(),
-      value: me?.language ?? "",
-      options: [
-        { value: "", label: m.language_browser(), icon: Globe },
-        { value: "en", label: "EN" },
-        { value: "pt-PT", label: "PT" },
-      ],
-      onchange: (value) => void setLanguage(value),
-    },
   ]);
-
-  /** Keep a language chosen from the account's menu on the account, then show the page in it. */
-  async function setLanguage(value: string): Promise<void> {
-    if (!me || (me.language ?? "") === value) return;
-    me = await api.updateAccount({ name: me.name, language: value || null });
-    chooseLanguage((me.language as Locale | null) ?? null, reload);
-  }
 
   async function logOut(): Promise<void> {
     await api.logOut().catch(() => undefined);
@@ -111,7 +99,7 @@
   }
 
   onMount(() => {
-    const follow = () => (page = pageOf(location.hash));
+    const follow = () => (asked = pageOf(location.hash));
     addEventListener("hashchange", follow);
     void start();
     return () => removeEventListener("hashchange", follow);
@@ -135,10 +123,10 @@
       submitting: m.saving(),
     }}
     setUp={async (details) => {
-      me = await api.setUp({ ...details, language: chosenLanguage() });
+      me = await api.setUp(details);
     }}
     {errorMessage}
-    onDone={loggedIn}
+    onDone={() => void loggedIn()}
   />
 {:else if stage === "login"}
   <LoginForm
@@ -166,14 +154,19 @@
     {errorMessage}
     onDone={(outcome) => {
       offerPasskey = outcome.offerPasskey;
-      loggedIn();
+      void loggedIn();
     }}
   />
 {:else if me}
   <AppNav
     brand={m.app_name()}
     home="#/"
-    pages={[{ label: m.nav_notes(), href: "#/", icon: StickyNote, current: page === "notes" }]}
+    pages={[
+      ...(enabled("page.repos")
+        ? [{ label: m.nav_repos(), href: "#/", icon: FolderGit, current: page === "repos" }]
+        : []),
+      { label: m.nav_settings(), href: "#/settings", icon: SettingsIcon, current: page === "settings" },
+    ]}
     account={{
       name: me.name,
       icon: CircleUser,
@@ -198,10 +191,12 @@
       {authenticator}
       {errorMessage}
     />
-    {#if page === "notes"}
-      <Notes {api} />
+    {#if page === "repos"}
+      <Repos {api} />
+    {:else if page === "settings"}
+      <Settings {api} onFeatures={(changed) => (features = changed)} />
     {:else}
-      <Account {api} {authenticator} {reload} bind:me={me} />
+      <Account {api} {authenticator} bind:me={me} />
     {/if}
   </main>
 {/if}

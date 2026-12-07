@@ -9,9 +9,9 @@ description = "One page for everything that needs attention across a GitHub acco
 requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
-    # Settings, database, migrations, logging, logins, passkeys, notifications and the web
-    # building blocks. Pinned exactly; Dependabot proposes each new release.
-    "jigkit[auth,db,notify,passkeys,web]==0.22.0",
+    # Settings, database, migrations, logging, logins, passkeys, notifications, the push-monitor
+    # heartbeat and the web building blocks. Pinned exactly; Dependabot proposes each new release.
+    "jigkit[auth,db,heartbeat,notify,passkeys,web]==0.22.0",
     "fastapi>=0.141,<1",
     "uvicorn[standard]>=0.52",
     "sqlalchemy[asyncio]>=2.0.52",
@@ -19,6 +19,8 @@ dependencies = [
     "alembic>=1.19",
     "pydantic>=2.13",
     "pydantic-settings>=2.15",
+    # The GitHub API client; the same HTTP library jigkit's heartbeat uses.
+    "httpx2>=2.18",
     # Time zones for TZ, which the slim base image may not carry.
     "tzdata>=2026.5",
 ]

@@ -14,8 +14,31 @@ curl -O https://raw.githubusercontent.com/jmerhar/github-dashboard/main/docker-c
 docker compose up -d
 ```
 
-Open http://127.0.0.1:8000 and make the first account. The settings are environment variables,
-each explained in `docker-compose.yml`; the data lives in `./data`.
+Set `GITHUB_OWNER` and `GITHUB_TOKEN` first, then open http://127.0.0.1:8000 and make the first
+account. The settings are environment variables, each explained in `docker-compose.yml`; the data
+lives in `./data`.
+
+## What it shows
+
+- **Repositories:** every repository of the owner with its default branch's combined check
+  state, open pull requests (Dependabot's, the owner's, everyone else's), last push, the date
+  GitHub pauses Dependabot alerts (a year after the last push), and the latest release.
+- **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
+  and a switch for every feature. A page switched off disappears and its polling stops.
+
+## The token
+
+A fine-grained personal access token covering the owner's repositories, with these permissions,
+all read-only: Metadata, Contents, Pull requests, Actions, Commit statuses, Dependabot alerts,
+Secret scanning alerts, Code scanning alerts and Administration, and the account permission Plan.
+Fine-grained tokens cannot read container packages, so those take an optional second, classic
+token with only `read:packages` (`GITHUB_PACKAGES_TOKEN`).
+
+```bash
+docker compose exec github-dashboard python -m github_dashboard probe [REPO]
+```
+
+checks each endpoint the dashboard reads and names the permission behind any refusal.
 
 ## Developing
 
@@ -31,11 +54,11 @@ make dev        # the stack with hot reload: the API on :8000, the interface on 
 
 | Path | What it holds |
 |---|---|
-| `backend/src/github_dashboard/` | settings, models, the API's routes |
+| `backend/src/github_dashboard/` | settings, models, the API's routes, the collector (`collect/`) and the GitHub client (`github/`) |
 | `backend/alembic/` | migrations, run by the container before it serves |
 | `backend/tests/` | pytest, against a throwaway database per test |
 | `frontend/src/` | the interface: `App.svelte`, `pages/`, `lib/` |
-| `frontend/messages/` | the interface's words, in English and European Portuguese |
+| `frontend/messages/en.json` | the interface's words |
 | `frontend/icons/app-icon.svg` | the home-screen icon; `make app-icons` renders `frontend/public/icons/` |
 
 ## License

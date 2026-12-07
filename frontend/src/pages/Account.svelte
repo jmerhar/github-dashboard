@@ -5,22 +5,18 @@
   import type { Api, Me, Passkey } from "../lib/api";
   import { errorMessage } from "../lib/errors";
   import { moment } from "../lib/format";
-  import { LANGUAGE_NAMES, chooseLanguage } from "../lib/language";
   import { preferences } from "../lib/preferences.svelte";
   import { chooseTheme } from "../lib/theme";
   import { m } from "../paraglide/messages.js";
-  import { locales, type Locale } from "../paraglide/runtime.js";
 
   let {
     api,
     authenticator,
-    reload,
     me = $bindable(),
-  }: { api: Api; authenticator: Authenticator; reload: () => void; me: Me } = $props();
+  }: { api: Api; authenticator: Authenticator; me: Me } = $props();
 
   // The form starts from the account as it is, and is the person's to change from there.
   let name = $state(me.name);
-  let language = $state<string>(me.language ?? "");
   let current = $state("");
   let next = $state("");
   let passkeys = $state<Passkey[]>([]);
@@ -40,10 +36,8 @@
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     try {
-      const before = me.language;
-      me = await api.updateAccount({ name, language: language || null });
+      me = await api.updateAccount({ name });
       done(m.account_saved());
-      if (me.language !== before) chooseLanguage((me.language as Locale | null) ?? null, reload);
     } catch (failure) {
       failed(failure);
     }
@@ -84,13 +78,6 @@
 
 <form class="card" onsubmit={save}>
   <label>{m.field_name()}<input bind:value={name} required maxlength="100" autocomplete="name" /></label>
-  <label>
-    {m.field_language()}
-    <select bind:value={language}>
-      <option value="">{m.language_browser()}</option>
-      {#each locales as locale (locale)}<option value={locale}>{LANGUAGE_NAMES[locale]}</option>{/each}
-    </select>
-  </label>
   <label>
     {m.field_theme()}
     <select bind:value={preferences.theme} onchange={() => chooseTheme(preferences.theme)}>

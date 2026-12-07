@@ -1,0 +1,198 @@
+<script lang="ts" module>
+  import { m } from "../paraglide/messages.js";
+
+  type Words = Record<string, ((inputs?: Record<string, unknown>) => string) | undefined>;
+
+  /** A message by its key, or `fallback` when the catalogue has none. */
+  export function word(key: string, fallback: string): string {
+    const message = (m as unknown as Words)[key];
+    return message ? message() : fallback;
+  }
+
+  /** A feature's name: `page.repos` is the message `feature_page_repos`. */
+  export const featureName = (key: string): string => word(`feature_${key.replaceAll(".", "_")}`, key);
+  /** What a feature does, or nothing when the catalogue says nothing. */
+  export const featureHelp = (key: string): string => word(`feature_${key.replaceAll(".", "_")}_help`, "");
+</script>
+
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { Api, Feature, Status } from "../lib/api";
+  import { errorMessage } from "../lib/errors";
+  import { day, moment, relative } from "../lib/format";
+
+  let {
+    api,
+    now = () => Date.now(),
+    settle = 3000,
+    onFeatures = () => undefined,
+  }: {
+    api: Api;
+    now?: () => number;
+    /** How long to give the jobs after a refresh before reading the status again, in ms. */
+    settle?: number;
+    /** Told the switches whenever one changes, so the navigation can follow. */
+    onFeatures?: (features: Feature[]) => void;
+  } = $props();
+
+  let status = $state<Status | null>(null);
+  let features = $state<Feature[]>([]);
+  let error = $state("");
+  let refreshing = $state(false);
+  let saved = $state("");
+
+  const kinds: ["page" | "rule" | "notification", () => string][] = [
+    ["page", m.features_pages],
+    ["rule", m.features_rules],
+    ["notification", m.features_notifications],
+  ];
+
+  async function load(): Promise<void> {
+    try {
+      [status, features] = await Promise.all([api.status(), api.features()]);
+    } catch (failure) {
+      error = errorMessage(failure);
+    }
+  }
+
+  /** Ask for every job to run now, then read the status again once they have had time to. */
+  async function refresh(): Promise<void> {
+    refreshing = true;
+    error = "";
+    try {
+      await api.refresh();
+      await new Promise((done) => setTimeout(done, settle));
+      status = await api.status();
+    } catch (failure) {
+      error = errorMessage(failure);
+    } finally {
+      refreshing = false;
+    }
+  }
+
+  async function save(feature: Feature, enabled: boolean, params: Feature["params"]): Promise<void> {
+    error = "";
+    saved = "";
+    try {
+      const changed = await api.updateFeature(feature.key, { enabled, params });
+      features = features.map((other) => (other.key === changed.key ? changed : other));
+      onFeatures(features);
+      saved = feature.key;
+    } catch (failure) {
+      error = errorMessage(failure);
+    }
+  }
+
+  function setParam(feature: Feature, name: string, raw: string): void {
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 0) return;
+    void save(feature, feature.enabled, { ...feature.params, [name]: value });
+  }
+
+  onMount(load);
+</script>
+
+<h1>{m.settings_title()}</h1>
+{#if error}<p role="alert">{error}</p>{/if}
+
+{#if status}
+  <section class="card">
+    <h2>{m.status_title()}</h2>
+    {#if !status.configured}
+      <p role="status" class="badge fail">{m.status_unconfigured()}</p>
+    {/if}
+    <dl class="facts">
+      <dt>{m.status_owner()}</dt>
+      <dd>{status.owner ?? "–"}</dd>
+      <dt>{m.status_collector()}</dt>
+      <dd>{status.collector_enabled ? m.on() : m.off()}</dd>
+      <dt>{m.status_token_expiry()}</dt>
+      <dd>{status.token_expires_at ? day(status.token_expires_at) : m.status_never()}</dd>
+      <dt>{m.status_packages()}</dt>
+      <dd>{status.packages_token ? m.status_set() : m.status_not_set()}</dd>
+      <dt>{m.status_heartbeat()}</dt>
+      <dd>{status.heartbeat ? m.status_set() : m.status_not_set()}</dd>
+      {#each status.rate as rate (rate.resource)}
+        <dt>{m.status_rate({ resource: rate.resource })}</dt>
+        <dd>{m.status_rate_left({ remaining: rate.remaining, limit: rate.limit, reset: moment(rate.reset) })}</dd>
+      {/each}
+    </dl>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{m.job_name()}</th>
+            <th scope="col">{m.job_last_success()}</th>
+            <th scope="col">{m.job_last_error()}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each status.jobs as job (job.name)}
+            <tr>
+              <th scope="row">
+                {job.name}
+                {#if !job.needed}<span class="tag">{m.job_skipped()}</span>{/if}
+              </th>
+              <td>
+                {#if job.last_success_at}
+                  <span title={moment(job.last_success_at)}>{relative(job.last_success_at, now())}</span>
+                {:else}
+                  <span class="muted">{m.job_never()}</span>
+                {/if}
+              </td>
+              <td>
+                {#if job.failures > 0 && job.last_error_at}
+                  <span class="badge fail">{m.job_failures({ count: job.failures })}</span>
+                  <small>{job.last_error}</small>
+                {:else}
+                  <span class="muted">–</span>
+                {/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+    <button type="button" onclick={refresh} disabled={refreshing}>
+      {refreshing ? m.refreshing() : m.refresh()}
+    </button>
+  </section>
+{/if}
+
+{#each kinds as [kind, heading] (kind)}
+  {@const group = features.filter((feature) => feature.kind === kind)}
+  {#if group.length}
+    <section class="card">
+      <h2>{heading()}</h2>
+      <ul class="features">
+        {#each group as feature (feature.key)}
+          <li>
+            <label class="switch">
+              <input
+                type="checkbox"
+                checked={feature.enabled}
+                onchange={(event) => save(feature, event.currentTarget.checked, feature.params)}
+              />
+              <span>
+                <strong>{featureName(feature.key)}</strong>
+                {#if featureHelp(feature.key)}<small>{featureHelp(feature.key)}</small>{/if}
+              </span>
+            </label>
+            {#each Object.entries(feature.params) as [name, value] (name)}
+              <label class="param">
+                {word(`param_${name}`, name)}
+                <input
+                  type="number"
+                  min="0"
+                  value={value}
+                  onchange={(event) => setParam(feature, name, event.currentTarget.value)}
+                />
+              </label>
+            {/each}
+            {#if saved === feature.key}<small role="status">{m.account_saved()}</small>{/if}
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+{/each}

@@ -1,4 +1,4 @@
-/** What to tell a person when a request fails, in their language. */
+/** What to tell a person when a request fails. */
 
 import { ApiError } from "./api";
 import { m } from "../paraglide/messages.js";

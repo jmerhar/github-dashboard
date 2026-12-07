@@ -1,4 +1,4 @@
-"""The initial schema: users, their sessions and passkeys, and their notes.
+"""The initial schema: users, their sessions and passkeys.
 
 Revision ID: 0001
 Revises:
@@ -23,7 +23,6 @@ def upgrade() -> None:
         sa.Column("name", sa.String(length=100), nullable=False),
         sa.Column("login", sa.String(length=100), nullable=False),
         sa.Column("password_hash", sa.String(length=200), nullable=False),
-        sa.Column("language", sa.String(length=10), nullable=True),
         sa.Column("webauthn_handle", sa.LargeBinary(length=64), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
@@ -31,25 +30,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("login", name=op.f("uq_user_login")),
         sa.UniqueConstraint("webauthn_handle", name=op.f("uq_user_webauthn_handle")),
     )
-    op.create_table(
-        "note",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("user_id", sa.Integer(), nullable=False),
-        sa.Column("title", sa.String(length=200), nullable=False),
-        sa.Column("body", sa.Text(), nullable=False),
-        sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(), nullable=False),
-        sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["user.id"],
-            name=op.f("fk_note_user_id_user"),
-            ondelete="CASCADE",
-        ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_note")),
-    )
-    with op.batch_alter_table("note", schema=None) as batch_op:
-        batch_op.create_index(batch_op.f("ix_note_user_id"), ["user_id"], unique=False)
-
     op.create_table(
         "passkey",
         sa.Column("user_id", sa.Integer(), nullable=False),
@@ -104,8 +84,4 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f("ix_passkey_user_id"))
 
     op.drop_table("passkey")
-    with op.batch_alter_table("note", schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f("ix_note_user_id"))
-
-    op.drop_table("note")
     op.drop_table("user")

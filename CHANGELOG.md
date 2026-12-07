@@ -4,5 +4,13 @@
 
 ### Added
 
-- Logging in with a password or a passkey, first-run setup, notes, and an account page with
-  the language, theme, password, passkeys and a test notification.
+- Logging in with a password or a passkey, first-run setup, and an account page with the
+  theme, password, passkeys and a test notification.
+- A collector that polls GitHub in the background: every repository of `GITHUB_OWNER` with its
+  default branch's checks, its open pull requests and its latest release.
+- The Repositories page: CI state, open pull requests by who opened them, the last push, the
+  date GitHub pauses Dependabot alerts, and the latest release, with filters, search and sorting.
+- The Settings page: the collector's jobs, the rate limit left, the token's expiry, a refresh
+  button, and a switch for each feature; a page switched off also stops the polling behind it.
+- `python -m github_dashboard probe`, which checks what the configured tokens can read.
+- A push-monitor heartbeat after each successful round, and a nightly copy of the database.
