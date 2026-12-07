@@ -1,0 +1,10 @@
+# What this application was made from; `copier update` reads it. Changes here are overwritten.
+_commit: v0.22.0
+_src_path: gh:jmerhar/jigkit
+app_slug: github-dashboard
+app_title: GitHub Dashboard
+author: Jure Merhar
+description: One page for everything that needs attention across a GitHub account's
+    repositories
+github_owner: jmerhar
+package: github_dashboard
