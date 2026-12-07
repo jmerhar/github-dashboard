@@ -22,7 +22,9 @@
   import { onMount } from "svelte";
   import type { Api, Ci } from "../lib/api";
   import { errorMessage } from "../lib/errors";
+  import ForkToggle from "../lib/ForkToggle.svelte";
   import { day, duration, moment, percent, relative } from "../lib/format";
+  import { withoutHiddenForks } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
 
   let { api, now = () => Date.now() }: { api: Api; now?: () => number } = $props();
@@ -34,7 +36,7 @@
   const toneWord = { pass: m.run_pass, fail: m.run_fail, running: m.run_running, none: m.run_other };
   const shown = $derived(
     ci
-      ? ci.workflows.filter((flow) =>
+      ? withoutHiddenForks(ci.workflows).filter((flow) =>
           `${flow.repo} ${flow.name}`.toLowerCase().includes(search.trim().toLowerCase()),
         )
       : [],
@@ -122,6 +124,7 @@
       <span class="sr-only">{m.search_label()}</span>
       <input type="search" placeholder={m.ci_search_placeholder()} bind:value={search} />
     </label>
+    <ForkToggle />
   </div>
   {#if ci.workflows.length === 0}
     <p class="muted">{m.ci_empty()}</p>

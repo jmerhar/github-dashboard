@@ -240,6 +240,11 @@
             "title": "First Seen At",
             "type": "string"
           },
+          "fork": {
+            "default": false,
+            "title": "Fork",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -700,6 +705,10 @@
             "title": "Draft",
             "type": "boolean"
           },
+          "fork": {
+            "title": "Fork",
+            "type": "boolean"
+          },
           "group": {
             "title": "Group",
             "type": "string"
@@ -756,6 +765,7 @@
           "created_at",
           "updated_at",
           "group",
+          "fork",
           "verdict"
         ],
         "title": "PullOut",
@@ -1324,6 +1334,10 @@
       "WorkflowStats": {
         "description": "One workflow on the CI page, over the last 30 days.",
         "properties": {
+          "fork": {
+            "title": "Fork",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1420,6 +1434,7 @@
         },
         "required": [
           "repo",
+          "fork",
           "name",
           "state",
           "url",

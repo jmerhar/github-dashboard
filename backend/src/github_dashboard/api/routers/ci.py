@@ -80,6 +80,7 @@ async def ci(db: DbDep, services: ServicesDep) -> CiOut:
         stats.append(
             WorkflowStats(
                 repo=repo_name,
+                fork=repo.fork,
                 name=flow.name if flow else group[-1].name,
                 state=flow.state if flow else None,
                 url=(

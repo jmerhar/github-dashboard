@@ -65,6 +65,7 @@ async def list_pulls(db: DbDep, services: ServicesDep) -> list[PullOut]:
                     created_at=pull.created_at,
                     updated_at=pull.updated_at,
                     group=group,
+                    fork=repo.fork,
                     verdict=verdict(pull, expected_none, repo.name, state) if dependabot else None,
                 )
             )

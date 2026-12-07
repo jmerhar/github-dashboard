@@ -290,3 +290,26 @@ class TestPulls:
         for page, path in (("page.pulls", "/api/pulls"), ("page.attention", "/api/findings")):
             await client.put(f"/api/features/{page}", json={"enabled": False})
             assert (await client.get(path)).status_code == 404
+
+
+async def test_findings_pulls_and_workflows_say_when_theirs_is_a_fork(
+    client, user, app, github: FakeGitHub
+) -> None:
+    from fakes import reply, run_item
+
+    upstream = repo_node("upstream", isFork=True, pullRequests={"nodes": [pull_node(1)]})
+    github.queue_graphql(repos_page([upstream, repo_node("own")]))
+    for name in ("upstream", "own"):
+        github.on("GET", f"/repos/octo/{name}/actions/runs", reply(200, {"workflow_runs": []}))
+    github.on(
+        "GET", "/repos/octo/upstream/actions/runs", reply(200, {"workflow_runs": [run_item(5)]})
+    )
+    github.on("GET", "/repos/octo/upstream/actions/runs/5/jobs", reply(200, {"jobs": []}))
+    collector = app.state.services.collector
+    assert await collector.run("repos") and await collector.run("runs")
+    await recorded(app, [found("a", repo="upstream"), found("b", repo="own"), found("c")])
+
+    listed = {f["title"]: f["fork"] for f in (await client.get("/api/findings")).json()["open"]}
+    assert listed == {"title a": True, "title b": False, "title c": False}
+    assert [p["fork"] for p in (await client.get("/api/pulls")).json()] == [True]
+    assert [w["fork"] for w in (await client.get("/api/ci")).json()["workflows"]] == [True]

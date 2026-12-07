@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 
 from ...findings import muted
-from ...models import Finding, utcnow
+from ...models import Finding, Repo, utcnow
 from ...rules import SEVERITIES
 from ..deps import DbDep, get_session, require_feature
 from ..schemas import FindingOut, FindingsOut, SnoozeIn
@@ -40,13 +40,17 @@ async def list_findings(db: DbDep) -> FindingsOut:
             hidden.append(row)
         else:
             shown.append(row)
+    forks = set((await db.execute(select(Repo.name).where(Repo.fork.is_(True)))).scalars())
+
+    def out(row: Finding) -> FindingOut:
+        return FindingOut.model_validate(row).model_copy(update={"fork": row.repo in forks})
+
     order = lambda row: (SEVERITIES.index(row.severity), row.first_seen_at, row.key)  # noqa: E731
     return FindingsOut(
-        open=[FindingOut.model_validate(row) for row in sorted(shown, key=order)],
-        muted=[FindingOut.model_validate(row) for row in sorted(hidden, key=order)],
+        open=[out(row) for row in sorted(shown, key=order)],
+        muted=[out(row) for row in sorted(hidden, key=order)],
         resolved=[
-            FindingOut.model_validate(row)
-            for row in sorted(resolved, key=lambda row: row.resolved_at, reverse=True)
+            out(row) for row in sorted(resolved, key=lambda row: row.resolved_at, reverse=True)
         ],
     )
 

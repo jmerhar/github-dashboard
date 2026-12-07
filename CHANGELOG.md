@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A "Hide forks" switch on the Attention, Repositories, Pull requests and CI pages, remembered
+  on each browser.
+
 ## 0.3.0 — 2026-12-07
 
 ### Added

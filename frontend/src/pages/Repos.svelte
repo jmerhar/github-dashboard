@@ -47,7 +47,9 @@
   import { onMount } from "svelte";
   import type { Api } from "../lib/api";
   import { errorMessage } from "../lib/errors";
+  import ForkToggle from "../lib/ForkToggle.svelte";
   import { day, daysUntil, moment, relative } from "../lib/format";
+  import { preferences } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
 
   let { api, now = () => Date.now() }: { api: Api; now?: () => number } = $props();
@@ -58,11 +60,15 @@
   let search = $state("");
   let sort = $state<Sort>("name");
 
-  const shown = $derived(repos ? narrow(repos, filter, search, sort) : []);
-  const failing = $derived(repos?.filter(matches.failing).length ?? 0);
-  const paused = $derived(repos?.filter((repo) => daysUntil(repo.alerts_pause_at, now()) < 0).length ?? 0);
+  /** The repositories the page counts: forks left out while hidden, unless forks are asked for. */
+  const visible = $derived(
+    repos ? (preferences.hideForks && filter !== "forks" ? repos.filter((repo) => !repo.fork) : repos) : null,
+  );
+  const shown = $derived(visible ? narrow(visible, filter, search, sort) : []);
+  const failing = $derived(visible?.filter(matches.failing).length ?? 0);
+  const paused = $derived(visible?.filter((repo) => daysUntil(repo.alerts_pause_at, now()) < 0).length ?? 0);
   const openPulls = $derived(
-    repos?.reduce((sum, repo) => sum + repo.pulls.dependabot + repo.pulls.mine + repo.pulls.others, 0) ?? 0,
+    visible?.reduce((sum, repo) => sum + repo.pulls.dependabot + repo.pulls.mine + repo.pulls.others, 0) ?? 0,
   );
 
   const filters: [Filter, () => string][] = [
@@ -91,7 +97,7 @@
 {#if error}<p role="alert">{error}</p>{/if}
 {#if repos}
   <ul class="stats" aria-label={m.repos_summary_label()}>
-    <li><strong>{repos.length}</strong><span>{m.stat_repos()}</span></li>
+    <li><strong>{visible!.length}</strong><span>{m.stat_repos()}</span></li>
     <li class:alarm={failing > 0}><strong>{failing}</strong><span>{m.stat_failing()}</span></li>
     <li><strong>{openPulls}</strong><span>{m.stat_pulls()}</span></li>
     <li class:alarm={paused > 0}><strong>{paused}</strong><span>{m.stat_paused()}</span></li>
@@ -106,6 +112,7 @@
       <span class="sr-only">{m.search_label()}</span>
       <input type="search" placeholder={m.search_placeholder()} bind:value={search} />
     </label>
+    <ForkToggle />
     <label class="sort">
       <span>{m.sort_label()}</span>
       <select bind:value={sort}>

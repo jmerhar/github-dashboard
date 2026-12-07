@@ -89,6 +89,24 @@ describe("Attention", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("That is no longer here.");
   });
 
+  it("leaves forks' findings out while forks are hidden, and counts only those shown", async () => {
+    const onCount = vi.fn();
+    const findings = {
+      open: [finding(1, { title: "Mine" }), finding(2, { title: "A fork's", fork: true })],
+      muted: [finding(3, { fork: true, acknowledged_at: "2026-12-07T10:00:00Z" })],
+      resolved: [],
+    };
+    render(Attention, { api: fakeApi({ "GET /findings": findings }).api, now: () => NOW, onCount });
+    await screen.findByText("A fork's");
+    expect(onCount).toHaveBeenLastCalledWith(2);
+
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    expect(screen.queryByText("A fork's")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Snoozed or acknowledged/)).not.toBeInTheDocument();
+    expect(onCount).toHaveBeenLastCalledWith(1);
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+  });
+
   it("shows a loading line until the list arrives", () => {
     render(Attention, { api: fakeApi({ "GET /findings": { open: [], muted: [], resolved: [] } }).api });
     expect(screen.getByText("Loading…")).toBeInTheDocument();

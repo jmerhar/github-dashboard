@@ -635,6 +635,11 @@ export interface components {
              * Format: date-time
              */
             first_seen_at: string;
+            /**
+             * Fork
+             * @default false
+             */
+            fork: boolean;
             /** Id */
             id: number;
             /**
@@ -813,6 +818,8 @@ export interface components {
             created_at: string;
             /** Draft */
             draft: boolean;
+            /** Fork */
+            fork: boolean;
             /** Group */
             group: string;
             /** Labels */
@@ -1039,6 +1046,8 @@ export interface components {
          * @description One workflow on the CI page, over the last 30 days.
          */
         WorkflowStats: {
+            /** Fork */
+            fork: boolean;
             /** Name */
             name: string;
             /** P50 */

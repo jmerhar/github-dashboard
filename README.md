@@ -31,6 +31,8 @@ lives in `./data`.
 - **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
   waiting for a runner and its latest runs; runs per day, the slowest jobs, runner minutes, and
   what is running now.
+- **Hide forks:** a switch on every page that lists repositories, kept per browser, leaves
+  forks and everything about them out.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
   and a switch and thresholds for every page, rule and notification. A page switched off
   disappears and its polling stops.

@@ -18,6 +18,7 @@ const DATA: CiData = {
   workflows: [
     {
       repo: "app",
+      fork: false,
       name: "CI",
       state: "active",
       url: "https://github.test/octo/app/actions/workflows/ci.yml",
@@ -32,6 +33,7 @@ const DATA: CiData = {
     },
     {
       repo: "tools",
+      fork: true,
       name: "Nightly",
       state: "disabled_inactivity",
       url: "https://github.test/octo/tools/actions",
@@ -111,6 +113,21 @@ describe("Ci", () => {
   it("shows a loading line until the data arrives", () => {
     render(Ci, { api: fakeApi({ "GET /ci": DATA }).api });
     expect(screen.getByText("Loading…")).toBeInTheDocument();
+  });
+});
+
+describe("hiding forks", () => {
+  it("leaves forks' workflows out while forks are hidden", async () => {
+    render(Ci, { api: fakeApi({ "GET /ci": DATA }).api, now: () => NOW });
+    await screen.findByRole("list", { name: "At a glance" });
+    const table = screen.getAllByRole("table")[0]!;
+    expect(within(table).getByRole("link", { name: "Nightly" })).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    expect(within(table).queryByRole("link", { name: "Nightly" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("github-dashboard:hide-forks")).toBe("1");
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    expect(localStorage.getItem("github-dashboard:hide-forks")).toBeNull();
   });
 });
 

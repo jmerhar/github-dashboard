@@ -86,6 +86,20 @@ describe("Repos", () => {
   });
 });
 
+describe("hiding forks", () => {
+  it("leaves forks out of the list and the tiles, unless forks are asked for", async () => {
+    render(Repos, { api: fakeApi({ "GET /repos": REPOS }).api, now: () => NOW });
+    await screen.findByRole("list", { name: "At a glance" });
+
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+    expect(names()).toEqual(["alpha", "beta", "delta"]);
+    expect(screen.getByRole("list", { name: "At a glance" })).toHaveTextContent("3repositories");
+    await fireEvent.click(screen.getByRole("button", { name: "Forks" }));
+    expect(names()).toEqual(["gamma"]);
+    await fireEvent.click(screen.getByLabelText("Hide forks"));
+  });
+});
+
 describe("narrow", () => {
   it("keeps each filter's repositories", () => {
     const by = (filter: Parameters<typeof narrow>[1]) => narrow(REPOS, filter, "", "name").map((r) => r.name);

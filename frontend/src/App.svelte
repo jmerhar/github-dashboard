@@ -18,7 +18,7 @@
   import { Api, ApiError, type Feature, type Me } from "./lib/api";
   import { errorMessage } from "./lib/errors";
   import { memory } from "./lib/passkeys";
-  import { preferences } from "./lib/preferences.svelte";
+  import { preferences, withoutHiddenForks } from "./lib/preferences.svelte";
   import { chooseTheme, type Theme } from "./lib/theme";
   import { m } from "./paraglide/messages.js";
   import Account from "./pages/Account.svelte";
@@ -83,7 +83,8 @@
   async function loadFeatures(): Promise<void> {
     features = await api.features();
     if (enabled("page.attention")) {
-      openFindings = (await api.findings().catch(() => null))?.open.length ?? null;
+      const listed = await api.findings().catch(() => null);
+      openFindings = listed ? withoutHiddenForks(listed.open).length : null;
     }
   }
 

@@ -179,6 +179,8 @@ class FindingOut(Out):
     resolved_at: datetime | None
     snoozed_until: datetime | None
     acknowledged_at: datetime | None
+    #: Whether its repository is a fork.
+    fork: bool = False
 
 
 class FindingsOut(BaseModel):
@@ -210,6 +212,8 @@ class PullOut(BaseModel):
     updated_at: datetime
     #: ``review`` (someone else's), ``mine``, ``dependabot``, or ``bot`` (another bot's).
     group: str
+    #: Whether its repository is a fork.
+    fork: bool
     #: For Dependabot's: what the daily merge job does with it (merge, pending, failing,
     #: majors, held, no_checks).
     verdict: str | None
@@ -229,6 +233,8 @@ class WorkflowStats(BaseModel):
     """One workflow on the CI page, over the last 30 days."""
 
     repo: str
+    #: Whether its repository is a fork.
+    fork: bool
     name: str
     #: The workflow's state on GitHub, or None for runs of a workflow no longer listed.
     state: str | None

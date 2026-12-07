@@ -2,7 +2,9 @@
   import { onMount } from "svelte";
   import type { Api, FindingItem, Findings } from "../lib/api";
   import { errorMessage } from "../lib/errors";
+  import ForkToggle from "../lib/ForkToggle.svelte";
   import { day, moment, relative } from "../lib/format";
+  import { withoutHiddenForks } from "../lib/preferences.svelte";
   import { m } from "../paraglide/messages.js";
 
   let {
@@ -16,7 +18,20 @@
     onCount?: (open: number) => void;
   } = $props();
 
-  let findings = $state<Findings | null>(null);
+  let loaded = $state<Findings | null>(null);
+  /** The findings shown: those of forks left out while forks are hidden. */
+  const findings = $derived(
+    loaded
+      ? {
+          open: withoutHiddenForks(loaded.open),
+          muted: withoutHiddenForks(loaded.muted),
+          resolved: withoutHiddenForks(loaded.resolved),
+        }
+      : null,
+  );
+  $effect(() => {
+    if (findings) onCount(findings.open.length);
+  });
   let error = $state("");
 
   const groups: ["urgent" | "warn" | "info", () => string][] = [
@@ -28,8 +43,7 @@
 
   async function load(): Promise<void> {
     try {
-      findings = await api.findings();
-      onCount(findings.open.length);
+      loaded = await api.findings();
     } catch (failure) {
       error = errorMessage(failure);
     }
@@ -91,6 +105,7 @@
 <h1>{m.attention_title()}</h1>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if findings}
+  <div class="toolbar"><ForkToggle /></div>
   {#if findings.open.length === 0}
     <div class="all-clear card">
       <strong>{m.attention_clear()}</strong>

@@ -102,6 +102,7 @@ export function finding(id: number, changes: Partial<FindingItem> = {}): Finding
     resolved_at: null,
     snoozed_until: null,
     acknowledged_at: null,
+    fork: false,
     ...changes,
   };
 }
@@ -121,6 +122,7 @@ export function pull(number: number, changes: Partial<Pull> = {}): Pull {
     updated_at: "2026-12-06T12:00:00Z",
     group: "dependabot",
     verdict: "merge",
+    fork: false,
     ...changes,
   };
 }

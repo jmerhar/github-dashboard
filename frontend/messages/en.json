@@ -252,5 +252,6 @@
   "param_percent": "Slower by (%)",
   "param_min_runs": "Runs needed in each period",
   "param_reruns": "Re-runs",
-  "ci_running_now": "Running now"
+  "ci_running_now": "Running now",
+  "hide_forks": "Hide forks"
 }
