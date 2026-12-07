@@ -119,6 +119,12 @@ class TestCollector:
         assert keys(found) == ["collector:job:repos"]
         assert found[0].detail == "4 failures in a row; the last: boom"
 
+    def test_the_threshold_counts_from_its_exact_minute(self) -> None:
+        at = self.job(failures=1, last_success_at=ago(minutes=60))
+        before = self.job(failures=1, last_success_at=ago(minutes=59))
+        assert keys(collector.health(ctx(jobs=at), self.P)) == ["collector:job:repos"]
+        assert collector.health(ctx(jobs=before), self.P) == []
+
     def test_a_job_that_never_succeeded_counts_from_its_first_start(self) -> None:
         jobs = self.job(failures=1, last_success_at=None, last_started_at=ago(minutes=90))
         assert keys(collector.health(ctx(jobs=jobs), self.P)) == ["collector:job:repos"]
