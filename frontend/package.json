@@ -1,7 +1,7 @@
 {
   "name": "github-dashboard-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "GitHub Dashboard's interface: a thin client of its API",
   "type": "module",
   "scripts": {
