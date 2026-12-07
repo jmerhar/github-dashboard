@@ -9,7 +9,7 @@
 services:
   github-dashboard:
     # The release line: every release that keeps these settings and the stored data working.
-    image: ghcr.io/jmerhar/github-dashboard:0.1
+    image: ghcr.io/jmerhar/github-dashboard:0.2
     container_name: github-dashboard
     restart: unless-stopped
     # Runs as an ordinary user so the files under ./data belong to a real account on the host.
