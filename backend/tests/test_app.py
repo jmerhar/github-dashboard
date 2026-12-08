@@ -50,3 +50,17 @@ def test_the_schema_export_builds_the_app(tmp_path: Path) -> None:
     from github_dashboard.api.schema import build_app
 
     assert "/api/repos" in build_app(tmp_path).openapi()["paths"]
+
+
+def test_serving_bounds_the_shutdown_an_open_event_stream_would_hold(monkeypatch) -> None:
+    from github_dashboard import __main__ as entry
+
+    served: dict = {}
+    monkeypatch.setattr(entry, "configure_logging", lambda _level: None)
+    monkeypatch.setattr(
+        entry, "serve", lambda _factory, _settings, **options: served.update(options)
+    )
+
+    entry.main(["--reload"])
+
+    assert served == {"reload": True, "timeout_graceful_shutdown": entry.SHUTDOWN_GRACE}

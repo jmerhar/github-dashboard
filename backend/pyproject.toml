@@ -11,7 +11,7 @@ license = "MIT"
 dependencies = [
     # Settings, database, migrations, logging, logins, passkeys, notifications, the push-monitor
     # heartbeat and the web building blocks. Pinned exactly; Dependabot proposes each new release.
-    "jigkit[auth,db,heartbeat,notify,passkeys,web]==0.22.0",
+    "jigkit[auth,db,heartbeat,notify,passkeys,web]==0.23.1",
     "fastapi>=0.141,<1",
     "uvicorn[standard]>=0.52",
     "sqlalchemy[asyncio]>=2.0.52",
@@ -30,7 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = [
-    "jigkit[testing]==0.22.0",
+    "jigkit[testing]==0.23.1",
     "pytest>=9.1",
     "pytest-asyncio>=1.4",
     "pytest-cov>=7.1",

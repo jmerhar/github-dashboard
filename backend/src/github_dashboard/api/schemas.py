@@ -150,6 +150,29 @@ class RateOut(BaseModel):
     reset: datetime
 
 
+class WebhookEventOut(BaseModel):
+    """How many signed deliveries of one event arrived in the last day."""
+
+    event: str
+    count: int
+
+
+class WebhookOut(BaseModel):
+    """How GitHub's webhook deliveries are arriving."""
+
+    #: Whether a webhook port and secret are set.
+    configured: bool
+    #: Whether a signed delivery arrived in the last day, so polling is slowed to a safety net.
+    live: bool
+    last_at: datetime | None
+    last_event: str | None
+    last_outcome: str | None
+    #: Signed deliveries of the last day, by event, the most frequent first.
+    events: list[WebhookEventOut]
+    #: Deliveries of the last day refused for a missing or wrong signature.
+    refused: int
+
+
 class StatusOut(BaseModel):
     """What the collector is doing and what it is configured with."""
 
@@ -162,6 +185,7 @@ class StatusOut(BaseModel):
     token_expires_at: datetime | None
     rate: list[RateOut]
     jobs: list[JobOut]
+    webhook: WebhookOut
 
 
 class FindingOut(Out):

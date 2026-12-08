@@ -1313,6 +1313,9 @@
               }
             ],
             "title": "Token Expires At"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/WebhookOut"
           }
         },
         "required": [
@@ -1323,7 +1326,8 @@
           "collector_enabled",
           "token_expires_at",
           "rate",
-          "jobs"
+          "jobs",
+          "webhook"
         ],
         "title": "StatusOut",
         "type": "object"
@@ -1461,6 +1465,94 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WebhookEventOut": {
+        "description": "How many signed deliveries of one event arrived in the last day.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "count"
+        ],
+        "title": "WebhookEventOut",
+        "type": "object"
+      },
+      "WebhookOut": {
+        "description": "How GitHub's webhook deliveries are arriving.",
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "last_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event"
+          },
+          "last_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Outcome"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "refused": {
+            "title": "Refused",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "live",
+          "last_at",
+          "last_event",
+          "last_outcome",
+          "events",
+          "refused"
+        ],
+        "title": "WebhookOut",
         "type": "object"
       },
       "WorkflowStats": {
@@ -2060,6 +2152,24 @@
         ]
       }
     },
+    "/api/events": {
+      "get": {
+        "description": "Server-Sent Events: ``{\"changed\": [job, ...]}`` whenever collector jobs have stored\nsomething, so the page can read its data again.",
+        "operationId": "events_api_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Events",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/features": {
       "get": {
         "description": "Every feature, in the order the interface lists them.",
@@ -2448,7 +2558,7 @@
     },
     "/api/status": {
       "get": {
-        "description": "Each job's last run, the rate limit left, and what is configured.",
+        "description": "Each job's last run and how often it runs, the rate limit left, how the webhook's\ndeliveries are arriving, and what is configured.",
         "operationId": "collector_status_api_status_get",
         "responses": {
           "200": {

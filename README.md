@@ -36,21 +36,21 @@ lives in `./data`.
   waiting for a runner and its latest runs; runs per day, what is running now, the slowest jobs
   (the median of each job's latest ten successful runs, private repositories marked), and the month's Actions minutes against the
   plan's allowance, with a forecast and what GitHub charges.
-Every page reads its data again each minute while it is in view, and when it comes back into
-view.
+Every page reads its data again as soon as the collector stores something new, each minute
+while it is in view, and when it comes back into view.
 
 - **Show forks:** a switch in the header, kept per browser, leaves forks and everything about
   them out of every page, the CI page's totals and charts included.
 - **Settings:** each collector job's last run and error, the rate limit left, the token's expiry,
-  and a switch and thresholds for every page, rule and notification. A page switched off
-  disappears and its polling stops.
+  how the webhook's deliveries are arriving, and a switch and thresholds for every page, rule and
+  notification. A page switched off disappears and its polling stops.
 
 ### Rules
 
 | Rule | Severity | Raised when |
 |---|---|---|
 | CI failing | urgent | the checks on a default branch failed |
-| Collector health | urgent | a job has failed for an hour, a rate limit is spent, or the token expires within 14 days |
+| Collector health | urgent | a job has failed for an hour, a rate limit is spent, the token expires within 14 days, or a configured webhook has delivered nothing for a day |
 | Dependabot pause | warning, then urgent | no Dependabot pull request merged or closed for 30 days (urgent from 75); GitHub pauses version updates at 90 |
 | Dependabot left open | warning | a Dependabot pull request a merge job leaves: labelled `hold`, a `-majors` group, failing, pending for two days, or without checks |
 | Pull requests waiting | warning | someone else's pull request, one of the owner's open for 14 days, or one of the owner's on someone else's repository with changes requested or failing checks |
@@ -85,6 +85,35 @@ docker compose exec github-dashboard python -m github_dashboard probe [REPO]
 ```
 
 checks each endpoint the dashboard reads and names the permission behind any refusal.
+
+## Instant updates with a webhook
+
+The collector polls GitHub every 10 minutes. With a webhook, a GitHub App tells the dashboard the
+moment something happens: it reads again what the event concerns within seconds, open pages
+update at once, and polling slows to every 30 minutes as a safety net while deliveries keep
+arriving.
+
+The webhook has a port of its own, `WEBHOOK_PORT`, which serves only `POST /hooks/github`, so it
+can be reachable from the internet while the rest of the dashboard is not. Each delivery must be
+signed with `GITHUB_WEBHOOK_SECRET` (or `GITHUB_WEBHOOK_SECRET_FILE`); the app refuses to start
+with the port set and no secret.
+
+1. Make a secret, such as with `openssl rand -hex 32`, and set it with `WEBHOOK_PORT`, such as
+   `8001`. Publish that port.
+2. Make that port reachable from the internet over HTTPS, through a reverse proxy, a tunnel or a
+   port forward, at an address such as `https://hooks.example.com`.
+3. Create a GitHub App at <https://github.com/settings/apps/new> (or the organisation's settings):
+   - **Webhook:** active, with the URL `https://hooks.example.com/hooks/github` and the secret.
+   - **Repository permissions,** all read-only: Actions, Checks, Commit statuses, Contents,
+     Dependabot alerts, Metadata and Pull requests.
+   - **Events:** Check suite, Dependabot alert, Pull request, Pull request review, Push,
+     Repository, Status and Workflow run.
+   - **Where it can be installed:** only on this account.
+
+   It needs no private key: the dashboard never calls GitHub as the app, and the token keeps
+   doing all the reading.
+4. Install the app on all repositories. GitHub sends a `ping` at once, which the Settings page
+   shows under Webhook.
 
 ## Developing
 

@@ -6,6 +6,12 @@ succeeded calls the heartbeat, so a push monitor notices a collector that stoppe
 failing. A job that no enabled feature needs is skipped, and counts as a success.
 
 ``refresh()`` wakes the schedule so every job runs at once, for the interface's refresh button.
+
+With a webhook configured, ``queue()`` takes what a delivery asks to read again, and the
+``webhook`` job, which looks every few seconds, reads it: the repositories, and the workflows and
+runs of the repositories named, then the rules. While deliveries keep arriving, the polling of
+those jobs slows to a safety net that catches anything a lost delivery missed. Each job that
+stores something is published to the open pages' event streams.
 """
 
 from __future__ import annotations
@@ -15,8 +21,9 @@ import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from functools import cached_property
 
 from jigkit.db import session_scope
 from jigkit.heartbeat import Heartbeat
@@ -24,8 +31,9 @@ from jigkit.notify import Sender
 from jigkit.scheduler import Job, Schedule
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from .. import backups, features, findings, notifications
+from .. import backups, features, findings, notifications, webhook
 from ..config import Settings
+from ..events import Broadcaster
 from ..github.client import GitHub
 from ..models import SyncState, utcnow
 from . import actions, billing, repos
@@ -35,6 +43,7 @@ logger = logging.getLogger(__name__)
 #: How often each job runs, in seconds. A round runs the due jobs in this order, so the rules
 #: see what the fetching jobs stored in the same round.
 INTERVALS = {
+    "webhook": 5.0,
     "repos": 600.0,
     "workflows": 3600.0,
     "runs": 600.0,
@@ -43,6 +52,17 @@ INTERVALS = {
     "digest": 300.0,
     "snapshot": 900.0,
 }
+#: The least time between polls of these jobs while webhook deliveries keep arriving.
+SAFETY_NET = 1800.0
+SLOWED = frozenset({"repos", "workflows", "runs"})
+#: How recent the last delivery must be for the polling to stay slowed.
+LIVE_WINDOW = timedelta(hours=24)
+#: The least time between reads of every repository that deliveries ask for. A read costs a few
+#: dozen GraphQL points of the 5,000 an hour, so a steady stream of events must not set one off
+#: on every turn; what arrives sooner waits, while workflows and runs are read at once.
+REPOS_GAP = timedelta(minutes=1)
+#: Jobs whose success is published to the open pages, as having stored something.
+PUBLISHED = frozenset({"webhook", "repos", "workflows", "runs", "billing", "findings"})
 
 
 @dataclass
@@ -58,10 +78,21 @@ class Collector:
     #: Delivers the urgent notifications and the digest.
     sender: Sender | None = None
     now: Callable[[], datetime] = utcnow
+    #: Where each job that stored something is announced to the open pages.
+    events: Broadcaster = field(default_factory=Broadcaster)
 
     def __post_init__(self) -> None:
         self.wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        #: What webhook deliveries asked to read again, not yet read; and what the webhook job
+        #: took from it for the turn under way.
+        self.pending = webhook.Refresh()
+        self._taken = webhook.Refresh()
+        #: When every repository was last read, by either path.
+        self._repos_read_at: datetime | None = None
+        #: When the collector began; the webhook's silence is measured from here until a first
+        #: delivery arrives.
+        self.started_at = self.now()
         work: dict[str, Callable[[], Awaitable[None]]] = {
             "findings": self._findings,
             "digest": self._digest,
@@ -72,15 +103,20 @@ class Collector:
             work["workflows"] = self._workflows
             work["runs"] = self._runs
             work["billing"] = self._billing
+            if self.settings.webhook_port is not None:
+                work["webhook"] = self._webhook
         self.jobs = {name: work[name] for name in INTERVALS if name in work}
 
-    @property
+    @cached_property
     def schedule(self) -> Schedule:
-        """A schedule over every job, reporting to this collector."""
+        """The schedule over every job, reporting to this collector. The webhook job looks for
+        pending work on every turn and is not woken by a refresh, which has nothing to add."""
         return Schedule(
             _Reporter(self),
             [
-                Job(name, INTERVALS[name], lambda name=name: self.run(name), on_wake=True)
+                Job(name, INTERVALS[name], self._tick)
+                if name == "webhook"
+                else Job(name, INTERVALS[name], lambda name=name: self.run(name), on_wake=True)
                 for name in self.jobs
             ],
             wake=self.wake,
@@ -107,6 +143,27 @@ class Collector:
     def refresh(self) -> None:
         """Run every job now rather than when next due."""
         self.wake.set()
+
+    def queue(self, refresh: webhook.Refresh) -> None:
+        """Add what a webhook delivery asks to read again, for the webhook job's next turn."""
+        self.pending.merge(refresh)
+
+    async def webhooks_live(self) -> bool:
+        """Whether a webhook is configured and a signed delivery arrived within the last day."""
+        if self.settings.webhook_port is None:
+            return False
+        async with self.sessionmaker() as db:
+            last = await webhook.last_delivery(db)
+        return last is not None and self.now() - last < LIVE_WINDOW
+
+    async def intervals(self) -> dict[str, float]:
+        """How often each job is polled now, the slowed jobs included."""
+        live = await self.webhooks_live()
+        return {
+            name: max(every, SAFETY_NET) if live and name in SLOWED else every
+            for name, every in INTERVALS.items()
+            if name in self.jobs
+        }
 
     async def run(self, name: str) -> bool:
         """Run one job if some enabled feature needs it, recording how it went.
@@ -140,7 +197,40 @@ class Collector:
             state.last_success_at = self.now()
             state.failures = 0
             state.failing_since = None
+        if name in PUBLISHED:
+            self.events.publish(name)
+        if name in SLOWED and await self.webhooks_live():
+            self.schedule.due_in(name, max(INTERVALS[name], SAFETY_NET))
         return True
+
+    async def _tick(self) -> bool:
+        """Read what webhook deliveries asked for and may be read now, if anything, then run
+        the rules over it. A read of every repository waits until ``REPOS_GAP`` has passed since
+        the last one."""
+        work, self.pending = self.pending, webhook.Refresh()
+        last = self._repos_read_at
+        if work.repos and last is not None and self.now() - last < REPOS_GAP:
+            work.repos, self.pending.repos = False, True
+        if not work:
+            return True
+        self._taken = work
+        return await self.run("webhook") and await self.run("findings")
+
+    async def _webhook(self) -> None:
+        """Read again what the turn took from the deliveries, as far as an enabled feature needs
+        it. A failure is left to the regular polls to make good, rather than retried every few
+        seconds against an API that is failing."""
+        assert self.github is not None and self.settings.github_owner
+        work, self._taken = self._taken, webhook.Refresh()
+        owner = self.settings.github_owner
+        async with self.sessionmaker() as db:
+            needed = features.needed_jobs(await features.load(db))
+        if work.repos and "repos" in needed:
+            await self._repos()
+        if work.workflows and "workflows" in needed:
+            await actions.sync_workflows(self.github, self.sessionmaker, owner, work.workflows)
+        if work.runs and "runs" in needed:
+            await actions.sync_runs(self.github, self.sessionmaker, owner, work.runs)
 
     async def _repos(self) -> None:
         assert self.github is not None and self.settings.github_owner
@@ -151,6 +241,7 @@ class Collector:
         async with session_scope(self.sessionmaker) as db:
             await repos.store(db, nodes, closed)
             await repos.store_external(db, external)
+        self._repos_read_at = self.now()
 
     async def _workflows(self) -> None:
         assert self.github is not None and self.settings.github_owner
@@ -172,7 +263,13 @@ class Collector:
         now = self.now()
         async with session_scope(self.sessionmaker) as db:
             states = await features.load(db)
-            ctx = await findings.context(db, now, self.settings.github_owner or "", self.github)
+            ctx = await findings.context(
+                db,
+                now,
+                self.settings.github_owner or "",
+                self.github,
+                webhook_since=self.started_at if self.settings.webhook_port is not None else None,
+            )
             await findings.record(db, findings.evaluate(ctx, states), now)
         url = self.settings.notify_url
         if url and self.sender and states["notify.urgent"].enabled:

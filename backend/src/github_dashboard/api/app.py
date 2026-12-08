@@ -9,6 +9,7 @@ import httpx2
 from fastapi import FastAPI, Request
 from jigkit.notify import Sender
 from jigkit.web import (
+    SideServer,
     health_router,
     install_security_headers,
     install_write_guard,
@@ -17,7 +18,7 @@ from jigkit.web import (
 )
 from sqlalchemy import text
 
-from .. import __summary__, __version__
+from .. import __summary__, __version__, webhook
 from ..auth import WRITE_HEADER_VALUE
 from ..config import Settings, get_settings
 from .deps import build_services
@@ -25,6 +26,7 @@ from .routers import (
     account,
     auth,
     ci,
+    events,
     features,
     findings,
     passkeys,
@@ -52,6 +54,9 @@ def create_app(
 
     ``sender`` delivers notifications; Apprise unless a test passes its own. ``transport``
     carries the requests to GitHub and the push monitor; the network unless a test passes one.
+
+    With ``WEBHOOK_PORT`` set, a second listener on that port serves only GitHub's webhook,
+    for the lifespan of this one; it is kept as ``app.state.side``.
     """
     settings = settings or get_settings()
 
@@ -62,9 +67,18 @@ def create_app(
         heartbeat = services.collector.heartbeat
         beating = asyncio.create_task(heartbeat.run()) if heartbeat else None
         services.collector.start()
+        side = None
+        if settings.webhook_port is not None:
+            side = SideServer(
+                webhook.create_side_app(services), settings, port=settings.webhook_port
+            )
+            await side.start()
+        app.state.side = side
         try:
             yield
         finally:
+            if side is not None:
+                await side.stop()
             await services.collector.stop()
             if beating is not None:
                 beating.cancel()
@@ -88,7 +102,8 @@ def create_app(
     )
     # Each route asks for the session itself (SessionDep, or get_session on its router); setup
     # and the two logins are the only routes open without one.
-    for module in (setup, auth, passkeys, account, features, findings, pulls, repos, ci, status):
+    modules = (setup, auth, passkeys, account, features, findings, pulls, repos, ci, status, events)
+    for module in modules:
         app.include_router(module.router, prefix=API_PREFIX)
     # Every write needs the interface's header and, with an Origin, the app's own; with the
     # SameSite=Lax session cookie this is the second of two locks against cross-site writes.

@@ -8,8 +8,10 @@ the rules every app shares: a blank variable means unset, and a secret can be gi
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
 from jigkit.settings import AppSettings
+from pydantic import model_validator
 
 
 class Settings(AppSettings):
@@ -41,9 +43,24 @@ class Settings(AppSettings):
     heartbeat_url: str | None = None
     heartbeat_url_file: Path | None = None
 
+    #: The port of a second listener that serves only GitHub's webhook, ``POST /hooks/github``,
+    #: so that one route can be published without the rest. Unset, there is no webhook.
+    webhook_port: int | None = None
+    #: The secret the GitHub App signs its deliveries with; required with ``webhook_port``.
+    github_webhook_secret: str | None = None
+    github_webhook_secret_file: Path | None = None
+
     #: When the nightly copy of the database is made (local time, HH:MM), and how many are kept.
     snapshot_at: str = "03:30"
     snapshots_kept: int = 7
+
+    @model_validator(mode="after")
+    def _webhook_needs_secret(self) -> Self:
+        """Refuse a webhook port without a secret: an unverified public route would take
+        anyone's deliveries."""
+        if self.webhook_port is not None and not self.github_webhook_secret:
+            raise ValueError("WEBHOOK_PORT needs GITHUB_WEBHOOK_SECRET or its _FILE")
+        return self
 
 
 @lru_cache

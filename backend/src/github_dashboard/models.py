@@ -39,6 +39,7 @@ __all__ = [
     "SyncState",
     "UsageItem",
     "User",
+    "WebhookDelivery",
     "Workflow",
     "WorkflowJob",
     "WorkflowRun",
@@ -169,6 +170,23 @@ class ExternalPull(Base):
     check_state: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     updated_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class WebhookDelivery(Base):
+    """One delivery of GitHub's webhook; the newest few hundred are kept."""
+
+    __tablename__ = "webhook_delivery"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #: GitHub's id for the delivery, the same on a redelivery.
+    delivery: Mapped[str] = mapped_column(String(100))
+    event: Mapped[str] = mapped_column(String(50))
+    #: The repository it is about, when it names one of the owner's.
+    repo: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    #: ``accepted`` (it queued a refresh), ``ignored`` (signed, but nothing to refresh) or
+    #: ``bad_signature`` (refused).
+    outcome: Mapped[str] = mapped_column(String(20))
 
 
 class SyncState(Base):

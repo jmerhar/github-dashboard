@@ -300,5 +300,18 @@
   "tag_private_help": "A private repository: its minutes count against the monthly allowance.",
   "finding_snooze_help": "Hide it for this long; it comes back if it is still there then.",
   "finding_acknowledge_help": "Hide it until it resolves or gets more serious; seen, nothing to do for now.",
-  "refresh_help": "Fetch everything from GitHub now, instead of waiting for each job's next turn."
+  "refresh_help": "Fetch everything from GitHub now, instead of waiting for each job's next turn.",
+  "webhook_title": "Webhook",
+  "webhook_unconfigured": "No webhook is set up, so changes show at the next poll. Set WEBHOOK_PORT and GITHUB_WEBHOOK_SECRET and point a GitHub App at that port; the README explains how.",
+  "webhook_state": "Deliveries",
+  "webhook_live": "arriving",
+  "webhook_live_help": "changes show within seconds, and polling has slowed to every 30 minutes",
+  "webhook_silent": "none in the last day",
+  "webhook_last": "Last delivery",
+  "webhook_outcome_accepted": "refreshed",
+  "webhook_outcome_ignored": "nothing to refresh",
+  "webhook_outcome_bad_signature": "refused: wrong signature",
+  "webhook_day": "In the last day",
+  "webhook_none": "nothing",
+  "webhook_refused": "Refused in the last day"
 }

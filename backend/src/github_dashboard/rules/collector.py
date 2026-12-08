@@ -19,7 +19,10 @@ def health(ctx: Context, params: dict[str, Any]) -> list[Finding]:
       first failure, so a job that never succeeded counts as much as one that stopped, and one
       failure of an hourly job is not enough;
     - a rate limit with nothing left before its reset;
-    - a token that expires within ``token_days``.
+    - a token that expires within ``token_days``;
+    - a webhook that has delivered nothing signed for ``webhook_hours``, counted from when the
+      collector began waiting when nothing has arrived since: a wrong secret, URL or app
+      installation, which leaves the dashboard on its slow safety-net polling.
     """
     found = []
     stale = timedelta(minutes=params["stale_minutes"])
@@ -60,4 +63,20 @@ def health(ctx: Context, params: dict[str, Any]) -> list[Finding]:
                 url="https://github.com/settings/personal-access-tokens",
             )
         )
+    if ctx.webhook_since is not None:
+        last = ctx.webhook_last or ctx.webhook_since
+        if ctx.now - last >= timedelta(hours=params["webhook_hours"]):
+            found.append(
+                Finding(
+                    key="collector:webhook",
+                    rule="rule.collector",
+                    severity="urgent",
+                    title="No webhook deliveries are arriving",
+                    detail=(
+                        f"Nothing signed since {last:%Y-%m-%d %H:%M} UTC; check the GitHub "
+                        "App's webhook URL, its secret, and that it is installed."
+                    ),
+                    url="https://github.com/settings/apps",
+                )
+            )
     return found

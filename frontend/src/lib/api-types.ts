@@ -297,6 +297,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Events
+         * @description Server-Sent Events: ``{"changed": [job, ...]}`` whenever collector jobs have stored
+         *     something, so the page can read its data again.
+         */
+        get: operations["events_api_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/features": {
         parameters: {
             query?: never;
@@ -521,7 +542,8 @@ export interface paths {
         };
         /**
          * Collector Status
-         * @description Each job's last run, the rate limit left, and what is configured.
+         * @description Each job's last run and how often it runs, the rate limit left, how the webhook's
+         *     deliveries are arriving, and what is configured.
          */
         get: operations["collector_status_api_status_get"];
         put?: never;
@@ -1039,6 +1061,7 @@ export interface components {
             rate: components["schemas"]["RateOut"][];
             /** Token Expires At */
             token_expires_at: string | null;
+            webhook: components["schemas"]["WebhookOut"];
         };
         /**
          * UsageOut
@@ -1091,6 +1114,36 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * WebhookEventOut
+         * @description How many signed deliveries of one event arrived in the last day.
+         */
+        WebhookEventOut: {
+            /** Count */
+            count: number;
+            /** Event */
+            event: string;
+        };
+        /**
+         * WebhookOut
+         * @description How GitHub's webhook deliveries are arriving.
+         */
+        WebhookOut: {
+            /** Configured */
+            configured: boolean;
+            /** Events */
+            events: components["schemas"]["WebhookEventOut"][];
+            /** Last At */
+            last_at: string | null;
+            /** Last Event */
+            last_event: string | null;
+            /** Last Outcome */
+            last_outcome: string | null;
+            /** Live */
+            live: boolean;
+            /** Refused */
+            refused: number;
         };
         /**
          * WorkflowStats
@@ -1521,6 +1574,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_api_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
         };

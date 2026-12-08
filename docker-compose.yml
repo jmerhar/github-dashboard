@@ -55,6 +55,11 @@ services:
       # Optional: a push monitor's URL (Uptime Kuma, healthchecks.io), called after each round of
       # collection that fully succeeded. Or HEARTBEAT_URL_FILE.
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      # Optional: instant updates from a GitHub App's webhook (see the README). WEBHOOK_PORT opens a
+      # second listener serving only POST /hooks/github, to publish on its own; it needs
+      # GITHUB_WEBHOOK_SECRET, or GITHUB_WEBHOOK_SECRET_FILE naming a file that holds it.
+      WEBHOOK_PORT: ${WEBHOOK_PORT:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       # When the nightly copy of the database is made (local time), and how many are kept.
       SNAPSHOT_AT: ${SNAPSHOT_AT:-03:30}
       SNAPSHOTS_KEPT: ${SNAPSHOTS_KEPT:-7}
@@ -62,5 +67,7 @@ services:
       # Loopback, for a reverse proxy to publish. Until the first account is made, the first
       # person to open the interface makes it, so finish setup before anyone else can reach it.
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+      # The webhook's listener, with WEBHOOK_PORT=8001: the one port to make reachable by GitHub.
+      # - "${WEBHOOK_BIND:-127.0.0.1}:${WEBHOOK_HOST_PORT:-8001}:8001"
     volumes:
       - ./data:/data

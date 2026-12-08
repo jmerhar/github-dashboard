@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from . import features
+from . import features, webhook
 from .billing import month_key
 from .github.client import GitHub
 from .models import ExternalPull, Finding, Repo, SyncState, UsageItem, Workflow, WorkflowRun
@@ -38,8 +38,17 @@ class Round:
     resolved: list[Finding] = field(default_factory=list)
 
 
-async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | None) -> Context:
-    """Everything the rules look at, read from the database and the GitHub client."""
+async def context(
+    db: AsyncSession,
+    now: datetime,
+    owner: str,
+    github: GitHub | None,
+    *,
+    webhook_since: datetime | None = None,
+) -> Context:
+    """Everything the rules look at, read from the database and the GitHub client.
+    ``webhook_since`` is when the collector began waiting for webhook deliveries, when one is
+    configured."""
     repos = await db.execute(select(Repo).options(selectinload(Repo.pull_requests)))
     jobs = await db.execute(select(SyncState))
     workflows = await db.execute(select(Workflow).options(selectinload(Workflow.repo)))
@@ -58,6 +67,8 @@ async def context(db: AsyncSession, now: datetime, owner: str, github: GitHub | 
         runs=list(runs.scalars()),
         usage=list(usage.scalars()),
         external=list(external.scalars()),
+        webhook_since=webhook_since,
+        webhook_last=await webhook.last_delivery(db) if webhook_since else None,
     )
 
 

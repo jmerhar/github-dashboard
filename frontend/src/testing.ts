@@ -48,6 +48,15 @@ export const STATUS: Status = {
       failures: 0,
     },
   ],
+  webhook: {
+    configured: false,
+    live: false,
+    last_at: null,
+    last_event: null,
+    last_outcome: null,
+    events: [],
+    refused: 0,
+  },
 };
 
 /** A repository as the API lists it: public, green, pushed recently, with no pull requests. */

@@ -191,6 +191,51 @@
       </table>
     </div>
   </section>
+
+  <section class="card">
+    <h2>{m.webhook_title()}</h2>
+    {#if !status.webhook.configured}
+      <p class="muted">{m.webhook_unconfigured()}</p>
+    {:else}
+      {@const hook = status.webhook}
+      <dl class="facts">
+        <div>
+          <dt>{m.webhook_state()}</dt>
+          <dd>
+            {#if hook.live}
+              <span class="badge pass">{m.webhook_live()}</span>
+              <small class="muted">{m.webhook_live_help()}</small>
+            {:else}
+              <span class="badge fail">{m.webhook_silent()}</span>
+            {/if}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.webhook_last()}</dt>
+          <dd>
+            {#if hook.last_at}
+              <code>{hook.last_event}</code>
+              <span title={moment(hook.last_at)}>{relative(hook.last_at, now())}</span>
+              <small class="muted">{word(`webhook_outcome_${hook.last_outcome}`, hook.last_outcome ?? "")}</small>
+            {:else}
+              <span class="muted">{m.job_never()}</span>
+            {/if}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.webhook_day()}</dt>
+          <dd>
+            {#each hook.events as item (item.event)}
+              <span class="tag"><code>{item.event}</code> × {item.count}</span>
+            {:else}
+              <span class="muted">{m.webhook_none()}</span>
+            {/each}
+          </dd>
+        </div>
+        <div><dt>{m.webhook_refused()}</dt><dd>{hook.refused}</dd></div>
+      </dl>
+    {/if}
+  </section>
 {/if}
 
 {#each kinds as [kind, heading] (kind)}

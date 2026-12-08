@@ -55,6 +55,10 @@ class Context:
     usage: list[UsageItem] = field(default_factory=list)
     #: The owner's open pull requests on others' repositories.
     external: list[ExternalPull] = field(default_factory=list)
+    #: With a webhook configured, when the collector began waiting for deliveries; None without.
+    webhook_since: datetime | None = None
+    #: When the newest signed webhook delivery arrived.
+    webhook_last: datetime | None = None
 
 
 Rule = Callable[[Context, dict[str, Any]], list[Finding]]

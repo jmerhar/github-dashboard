@@ -10,6 +10,7 @@ then the jobs of each run that has completed: how long each waited, ran, and on 
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -73,19 +74,29 @@ def crons(text: str | None) -> list[str]:
     return [entry["cron"] for entry in schedule if isinstance(entry, dict) and entry.get("cron")]
 
 
-async def active_repos(sessionmaker: async_sessionmaker[AsyncSession]) -> list[tuple[int, str]]:
-    """The id and name of every repository that is not archived."""
+async def active_repos(
+    sessionmaker: async_sessionmaker[AsyncSession], only: Collection[str] | None = None
+) -> list[tuple[int, str]]:
+    """The id and name of every repository that is not archived, or of those of them named in
+    ``only``."""
+    query = select(Repo.id, Repo.name).where(Repo.archived.is_(False))
+    if only is not None:
+        query = query.where(Repo.name.in_(list(only)))
     async with sessionmaker() as db:
-        rows = await db.execute(select(Repo.id, Repo.name).where(Repo.archived.is_(False)))
+        rows = await db.execute(query)
         return [(row.id, row.name) for row in rows]
 
 
 async def sync_workflows(
-    github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
+    github: GitHub,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    owner: str,
+    only: Collection[str] | None = None,
 ) -> None:
-    """Store every workflow of every active repository, with its schedule. A repository that
-    cannot be read is skipped and the job ends as failed once the others are stored."""
-    repos = await active_repos(sessionmaker)
+    """Store every workflow of every active repository, or of those named in ``only``, with its
+    schedule. A repository that cannot be read is skipped and the job ends as failed once the
+    others are stored."""
+    repos = await active_repos(sessionmaker, only)
     failures = []
     for repo_id, name in repos:
         try:
@@ -127,13 +138,16 @@ async def store_workflows(
 
 
 async def sync_runs(
-    github: GitHub, sessionmaker: async_sessionmaker[AsyncSession], owner: str
+    github: GitHub,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    owner: str,
+    only: Collection[str] | None = None,
 ) -> None:
-    """Store the recent runs of every active repository, then read the jobs of completed ones,
-    and drop runs older than half a year. A repository or run that cannot be read is skipped,
-    and the job ends as failed once everything else is stored."""
+    """Store the recent runs of every active repository, or of those named in ``only``, then
+    read the jobs of completed ones, and drop runs older than half a year. A repository or run
+    that cannot be read is skipped, and the job ends as failed once everything else is stored."""
     now = utcnow()
-    repos = await active_repos(sessionmaker)
+    repos = await active_repos(sessionmaker, only)
     failures = []
     for repo_id, name in repos:
         async with sessionmaker() as db:

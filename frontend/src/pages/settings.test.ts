@@ -40,6 +40,45 @@ describe("Settings", () => {
     expect(screen.getByText("off")).toBeInTheDocument();
   });
 
+  it("says when no webhook is set up", async () => {
+    render(Settings, { api: fakeApi({ "GET /status": STATUS, "GET /features": FEATURES }).api });
+    expect(await screen.findByText(/No webhook is set up/)).toBeInTheDocument();
+  });
+
+  it("shows how the webhook's deliveries are arriving", async () => {
+    const webhook = {
+      configured: true,
+      live: true,
+      last_at: "2026-12-07T17:59:02Z",
+      last_event: "workflow_run",
+      last_outcome: "accepted",
+      events: [
+        { event: "workflow_run", count: 12 },
+        { event: "push", count: 3 },
+      ],
+      refused: 2,
+    };
+    render(Settings, { api: fakeApi({ "GET /status": { ...STATUS, webhook }, "GET /features": FEATURES }).api, now: () => NOW });
+
+    const card = (await screen.findByRole("heading", { name: "Webhook" })).closest("section")!;
+    expect(within(card).getByText("arriving")).toHaveClass("pass");
+    expect(within(card).getByText("1 minute ago")).toBeInTheDocument();
+    expect(within(card).getByText("refreshed")).toBeInTheDocument();
+    expect(within(card).getAllByText("workflow_run")).toHaveLength(2);
+    expect(within(card).getByText(/× 12/)).toBeInTheDocument();
+    expect(within(card).getByText("2")).toBeInTheDocument();
+  });
+
+  it("says when the webhook has delivered nothing", async () => {
+    const webhook = { ...STATUS.webhook, configured: true };
+    render(Settings, { api: fakeApi({ "GET /status": { ...STATUS, webhook }, "GET /features": FEATURES }).api });
+
+    const card = (await screen.findByRole("heading", { name: "Webhook" })).closest("section")!;
+    expect(within(card).getByText("none in the last day")).toHaveClass("fail");
+    expect(within(card).getByText("not yet")).toBeInTheDocument();
+    expect(within(card).getByText("nothing")).toBeInTheDocument();
+  });
+
   it("marks a job that last succeeded as ok", async () => {
     render(Settings, { api: fakeApi({ "GET /status": STATUS, "GET /features": FEATURES }).api });
     const [repos] = (await screen.findAllByRole("row")).slice(1) as [HTMLElement];

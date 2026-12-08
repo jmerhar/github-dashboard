@@ -44,7 +44,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "rule.collector",
         "rule",
-        params={"stale_minutes": 60, "token_days": 14},
+        params={"stale_minutes": 60, "token_days": 14, "webhook_hours": 24},
         category="collector",
     ),
     Feature(
@@ -107,7 +107,7 @@ FEATURES: tuple[Feature, ...] = (
 BY_KEY = {feature.key: feature for feature in FEATURES}
 
 #: Collector jobs that run whatever is switched on: they act on what the other jobs stored.
-ALWAYS = frozenset({"findings", "digest", "snapshot"})
+ALWAYS = frozenset({"webhook", "findings", "digest", "snapshot"})
 
 
 @dataclass(frozen=True)

@@ -17,6 +17,10 @@ from jigkit.web import serve
 from .config import get_settings
 from .github.probe import run_probe
 
+#: Seconds requests in flight get to finish on shutdown. An open page's event stream never
+#: finishes on its own, so without a bound it would hold the shutdown until the process is killed.
+SHUTDOWN_GRACE = 3
+
 
 def main(argv: list[str] | None = None) -> None:
     """Serve the application, reloading on source changes when asked to, or run ``probe``."""
@@ -25,7 +29,12 @@ def main(argv: list[str] | None = None) -> None:
     configure_logging(settings.log_level)
     if args[:1] == ["probe"]:
         sys.exit(asyncio.run(run_probe(settings, args[1] if len(args) > 1 else None)))
-    serve("github_dashboard.api.app:create_app", settings, reload="--reload" in args)
+    serve(
+        "github_dashboard.api.app:create_app",
+        settings,
+        reload="--reload" in args,
+        timeout_graceful_shutdown=SHUTDOWN_GRACE,
+    )
 
 
 if __name__ == "__main__":

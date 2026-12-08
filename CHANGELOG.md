@@ -9,6 +9,12 @@
 - Every page reads its data again each minute while in view, and when it comes back into view.
 - The slowest jobs mark private repositories, whose minutes count against the allowance.
 - Snooze, Acknowledge and Refresh now say what they do when hovered.
+- Instant updates through a GitHub App's webhook, served on a port of its own
+  (`WEBHOOK_PORT`, signed with `GITHUB_WEBHOOK_SECRET`): each delivery reads again what it
+  concerns within seconds, and polling slows to every 30 minutes while deliveries arrive. The
+  Settings page shows how they are arriving, and an urgent finding says when none have for a day.
+- Open pages read their data again as soon as the collector stores something, through a stream of
+  server-sent events.
 
 ### Changed
 
@@ -16,6 +22,7 @@
   that runs rarely still shows.
 - On the Attention page, each finding's severity and category share its first column, the
   category as a quiet label, so the titles line up.
+- jigkit 0.23.1.
 
 ## 0.4.0 — 2026-12-07
 
