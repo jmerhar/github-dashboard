@@ -25,6 +25,13 @@
             "title": "Running",
             "type": "array"
           },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleOut"
+            },
+            "title": "Schedules",
+            "type": "array"
+          },
           "slowest_jobs": {
             "items": {
               "$ref": "#/components/schemas/SlowJob"
@@ -57,6 +64,7 @@
           "summary",
           "usage",
           "workflows",
+          "schedules",
           "slowest_jobs",
           "runners",
           "per_day",
@@ -1126,6 +1134,120 @@
           "url"
         ],
         "title": "RunningRun",
+        "type": "object"
+      },
+      "ScheduleOut": {
+        "description": "A workflow that runs on a schedule, on the CI page.",
+        "properties": {
+          "crons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Crons",
+            "type": "array"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "fork": {
+            "title": "Fork",
+            "type": "boolean"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "last_conclusion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Conclusion"
+          },
+          "last_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status"
+          },
+          "last_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "fork",
+          "name",
+          "url",
+          "state",
+          "crons",
+          "last_at",
+          "last_status",
+          "last_conclusion",
+          "last_url",
+          "failing",
+          "overdue",
+          "next_at"
+        ],
+        "title": "ScheduleOut",
         "type": "object"
       },
       "SessionOut": {

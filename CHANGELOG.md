@@ -15,6 +15,11 @@
   Settings page shows how they are arriving, and an urgent finding says when none have for a day.
 - Open pages read their data again as soon as the collector stores something, through a stream of
   server-sent events.
+- Scheduled workflows on the CI page: each one's last run, failures in a row, whether it is
+  overdue and when it is next due.
+- A rule for scheduled runs that fail: a warning on the first failure, urgent from two in a row,
+  cleared by a successful run, a hand-started one included.
+- Issues and release deliveries refresh the repositories.
 
 ### Changed
 

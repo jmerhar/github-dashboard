@@ -313,5 +313,17 @@
   "webhook_outcome_bad_signature": "refused: wrong signature",
   "webhook_day": "In the last day",
   "webhook_none": "nothing",
-  "webhook_refused": "Refused in the last day"
+  "webhook_refused": "Refused in the last day",
+  "ci_schedules": "Scheduled workflows",
+  "ci_schedules_help": "Each workflow that runs on a schedule, with its latest scheduled or hand-started run. Times in the schedule are UTC, and GitHub often starts scheduled runs hours late.",
+  "col_schedule": "Schedule",
+  "col_last_run": "Last run",
+  "col_next_run": "Next due",
+  "schedule_failing": "failed {count} in a row",
+  "schedule_overdue": "overdue",
+  "schedule_no_runs": "none in 30 days",
+  "feature_rule_schedule_failing": "Scheduled run failing",
+  "feature_rule_schedule_failing_help": "A scheduled workflow's latest run failed: a warning, urgent once several have failed in a row.",
+  "param_urgent_runs": "Urgent after (failures in a row)",
+  "param_webhook_hours": "Webhook silent for (hours)"
 }

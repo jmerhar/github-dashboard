@@ -589,6 +589,8 @@ export interface components {
             runners: components["schemas"]["RunnerUse"][];
             /** Running */
             running: components["schemas"]["RunningRun"][];
+            /** Schedules */
+            schedules: components["schemas"]["ScheduleOut"][];
             /** Slowest Jobs */
             slowest_jobs: components["schemas"]["SlowJob"][];
             summary: components["schemas"]["CiSummary"];
@@ -978,6 +980,38 @@ export interface components {
             repo: string;
             /** Status */
             status: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ScheduleOut
+         * @description A workflow that runs on a schedule, on the CI page.
+         */
+        ScheduleOut: {
+            /** Crons */
+            crons: string[];
+            /** Failing */
+            failing: number;
+            /** Fork */
+            fork: boolean;
+            /** Last At */
+            last_at: string | null;
+            /** Last Conclusion */
+            last_conclusion: string | null;
+            /** Last Status */
+            last_status: string | null;
+            /** Last Url */
+            last_url: string | null;
+            /** Name */
+            name: string;
+            /** Next At */
+            next_at: string | null;
+            /** Overdue */
+            overdue: boolean;
+            /** Repo */
+            repo: string;
+            /** State */
+            state: string;
             /** Url */
             url: string;
         };

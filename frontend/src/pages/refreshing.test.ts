@@ -36,7 +36,7 @@ describe("pages keep themselves current", () => {
     await reloadsAgain(Pulls, { api: fakeApi({ "GET /pulls": [pull(1)] }) }, "/pulls");
     const findings = { open: [finding(1)], muted: [], resolved: [] };
     await reloadsAgain(Attention, { api: fakeApi({ "GET /findings": findings }) }, "/findings");
-    const ci = { usage: null, summary: { runs_7d: 0, success_7d: null, minutes_7d: 0, running: 0 }, workflows: [], slowest_jobs: [], runners: [], per_day: [], running: [] };
+    const ci = { usage: null, summary: { runs_7d: 0, success_7d: null, minutes_7d: 0, running: 0 }, workflows: [], schedules: [], slowest_jobs: [], runners: [], per_day: [], running: [] };
     await reloadsAgain(Ci, { api: fakeApi({ "GET /ci": ci }) }, "/ci");
   });
 

@@ -1,7 +1,7 @@
 """The CI page: every workflow's health and timings over the last 30 days."""
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from statistics import median
 
 from fastapi import APIRouter, Depends
@@ -12,6 +12,7 @@ from ... import features
 from ...billing import month_key, summarize
 from ...ci_state import CI_EVENTS
 from ...models import Repo, UsageItem, Workflow, WorkflowJob, WorkflowRun, utcnow
+from ...rules import actions as rules
 from ..deps import DbDep, ServicesDep, get_session, require_feature
 from ..schemas import (
     CiOut,
@@ -20,6 +21,7 @@ from ..schemas import (
     RunnerUse,
     RunningRun,
     RunPoint,
+    ScheduleOut,
     SlowJob,
     UsageOut,
     UsageRunner,
@@ -154,6 +156,10 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
         for job in run.jobs
     ]
     usage = await _usage(db, now, include_forks)
+    grace = timedelta(
+        hours=(await features.load(db))["rule.schedule_overdue"].params["grace_hours"]
+    )
+    schedules = _schedules(list(workflows.values()), runs, now, grace, include_forks)
     return CiOut(
         usage=usage,
         summary=CiSummary(
@@ -163,6 +169,7 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
             running=len(running),
         ),
         workflows=stats,
+        schedules=schedules,
         slowest_jobs=slowest,
         runners=sorted(
             (
@@ -192,6 +199,55 @@ async def ci(db: DbDep, services: ServicesDep, include_forks: bool = True) -> Ci
             for run in reversed(running)
         ],
     )
+
+
+def _schedules(
+    workflows: list[Workflow],
+    runs: list[WorkflowRun],
+    now: datetime,
+    grace: timedelta,
+    include_forks: bool,
+) -> list[ScheduleOut]:
+    """Every scheduled workflow of a repository that is not archived: its latest run, its
+    failures since the last success, and whether it is overdue. Those failing or overdue come
+    first, then the rest by repository."""
+    by_workflow: dict[int, list[WorkflowRun]] = defaultdict(list)
+    for run in runs:
+        by_workflow[run.workflow_github_id].append(run)
+    latest_scheduled = rules.last_scheduled(runs)
+    found = []
+    for flow in workflows:
+        repo = flow.repo
+        if not flow.crons or repo.archived or (repo.fork and not include_forks):
+            continue
+        own = by_workflow[flow.github_id]
+        started = [run for run in own if run.event in rules.SCHEDULED_EVENTS]
+        last = max(started, key=lambda run: run.created_at) if started else None
+        found.append(
+            ScheduleOut(
+                repo=repo.name,
+                fork=repo.fork,
+                name=flow.name,
+                url=f"{repo.url}/actions/workflows/{flow.path.rsplit('/', 1)[-1]}",
+                state=flow.state,
+                crons=flow.crons,
+                last_at=last.created_at if last else None,
+                last_status=last.status if last else None,
+                last_conclusion=last.conclusion if last else None,
+                last_url=last.url if last else None,
+                failing=len(rules.failing_streak(own)),
+                overdue=rules.is_overdue(flow, latest_scheduled.get(flow.github_id), now, grace),
+                next_at=rules.next_due(flow.crons, now) if flow.state == "active" else None,
+            )
+        )
+    found.sort(
+        key=lambda s: (
+            not (s.failing or s.overdue or s.state != "active"),
+            s.repo.lower(),
+            s.name.lower(),
+        )
+    )
+    return found
 
 
 async def _slowest(db: DbDep, include_forks: bool) -> list[SlowJob]:

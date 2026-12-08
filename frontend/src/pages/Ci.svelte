@@ -179,6 +179,55 @@
     </div>
   {/if}
 
+  {#if ci.schedules.length}
+    <section class="card">
+      <h2>{m.ci_schedules()}</h2>
+      <p class="muted help">{m.ci_schedules_help()}</p>
+      <div class="table-scroll">
+        <table class="grid schedules">
+          <thead>
+            <tr>
+              <th scope="col">{m.col_workflow()}</th>
+              <th scope="col" class="hide-narrow">{m.col_schedule()}</th>
+              <th scope="col">{m.col_last_run()}</th>
+              <th scope="col" class="hide-narrow">{m.col_next_run()}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each ci.schedules as item (item.url + item.repo)}
+              {@const tone = item.last_status ? runTone({ status: item.last_status, conclusion: item.last_conclusion }) : "none"}
+              <tr>
+                <th scope="row">
+                  <span class="title">
+                    <span class="muted">{item.repo}</span>
+                    <a href={item.url} target="_blank" rel="noopener">{item.name}</a>
+                    {#if item.state !== "active"}<span class="badge fail small">{m.tag_disabled()}</span>{/if}
+                    {#if item.failing}<span class="badge fail small">{m.schedule_failing({ count: item.failing })}</span>{/if}
+                    {#if item.overdue}<span class="badge fail small">{m.schedule_overdue()}</span>{/if}
+                  </span>
+                </th>
+                <td class="hide-narrow"><code>{item.crons.join(", ")}</code></td>
+                <td class="nowrap">
+                  {#if item.last_at && item.last_url}
+                    <a href={item.last_url} target="_blank" rel="noopener" title={moment(item.last_at)}>
+                      <span class="dot {tone}" aria-hidden="true"></span>{relative(item.last_at, now())}
+                    </a>
+                    <small class="muted">{toneWord[tone]()}</small>
+                  {:else}
+                    <span class="muted">{m.schedule_no_runs()}</span>
+                  {/if}
+                </td>
+                <td class="nowrap hide-narrow">
+                  {#if item.next_at}<span title={moment(item.next_at)}>{relative(item.next_at, now())}</span>{:else}<span class="muted">–</span>{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {/if}
+
   <div class="two">
     <section class="card">
       <h2>{m.ci_slowest()}</h2>

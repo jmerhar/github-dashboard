@@ -33,7 +33,8 @@ lives in `./data`.
   changes), those waiting on something else, and Dependabot's that a daily merge job will
   merge; each says who opened it and why it is where it is.
 - **CI:** for the last 30 days, each workflow's success rate, median and p95 run time, time
-  waiting for a runner and its latest runs; runs per day, what is running now, the slowest jobs
+  waiting for a runner and its latest runs; every scheduled workflow with its last run, its
+  failures in a row, whether it is overdue and when it is next due; runs per day, what is running now, the slowest jobs
   (the median of each job's latest ten successful runs, private repositories marked), and the month's Actions minutes against the
   plan's allowance, with a forecast and what GitHub charges.
 Every page reads its data again as soon as the collector stores something new, each minute
@@ -57,6 +58,7 @@ while it is in view, and when it comes back into view.
 | Idle repositories | info | no push for a year |
 | Workflow disabled | urgent, or warning | GitHub disabled a workflow for inactivity (urgent), or someone disabled it |
 | Schedule overdue | urgent | a scheduled workflow has not run since its cron last fired more than 24 hours ago (GitHub starts scheduled runs hours late when busy) |
+| Scheduled run failing | warning, then urgent | a scheduled workflow's latest run failed (urgent from two in a row); a successful run started by hand clears it |
 | CI slower | warning | a workflow's median successful run of the last 7 days is 50% slower than the 30 days before, and a minute at least |
 | Flaky CI | warning | a workflow passed only on a re-run twice in 30 days |
 | Actions spend | urgent, or warning | GitHub charges for Actions this month (urgent); private repositories' minutes head past the 2,000 included, or storage passes the 500 MB included |

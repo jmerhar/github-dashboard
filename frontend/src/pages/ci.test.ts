@@ -49,6 +49,7 @@ const DATA: CiData = {
       recent: [point("success")],
     },
   ],
+  schedules: [],
   slowest_jobs: [{ repo: "app", private: true, workflow: "CI", job: "test", p50: 300, runs: 9 }],
   runners: [
     { runner: "linux", minutes: 400, jobs: 50 },
@@ -87,6 +88,43 @@ describe("Ci", () => {
     expect(within(slowest).getByText("private")).toHaveAttribute("title", expect.stringMatching(/monthly allowance/));
     expect(screen.getByText(/Not read from GitHub's billing yet/)).toBeInTheDocument();
     expect(screen.getByText("today")).toBeInTheDocument();
+  });
+
+  it("lists the scheduled workflows with their last run, failures and next due time", async () => {
+    const schedule = {
+      repo: "tools",
+      fork: false,
+      name: "Merge",
+      url: "https://github.test/octo/tools/actions/workflows/merge.yml",
+      state: "active",
+      crons: ["17 6 * * *"],
+      last_at: "2026-12-06T15:38:00Z",
+      last_status: "completed",
+      last_conclusion: "failure",
+      last_url: "https://github.test/run/merge",
+      failing: 3,
+      overdue: true,
+      next_at: "2026-12-08T06:17:00Z",
+    };
+    const schedules = [
+      schedule,
+      { ...schedule, name: "Stale", url: "https://github.test/octo/tools/actions/workflows/stale.yml", state: "disabled_inactivity", last_at: null, last_status: null, last_conclusion: null, last_url: null, failing: 0, overdue: false, next_at: null },
+      { ...schedule, name: "Backup", url: "https://github.test/octo/tools/actions/workflows/backup.yml", last_conclusion: "success", failing: 0, overdue: false },
+    ];
+    render(Ci, { api: fakeApi({ "GET /ci": { ...DATA, schedules } }).api, now: () => NOW });
+
+    const card = (await screen.findByRole("heading", { name: "Scheduled workflows" })).closest("section")!;
+    const [merge, stale, backup] = within(card).getAllByRole("row").slice(1) as [HTMLElement, HTMLElement, HTMLElement];
+    expect(within(merge).getByText("failed 3 in a row")).toHaveClass("fail");
+    expect(within(merge).getByText("overdue")).toBeInTheDocument();
+    expect(within(merge).getByText("17 6 * * *")).toBeInTheDocument();
+    expect(within(merge).getByRole("link", { name: /20 hours ago/ })).toHaveAttribute("href", "https://github.test/run/merge");
+    expect(within(merge).getByText("in 18 hours")).toBeInTheDocument();
+    expect(within(stale).getByText("disabled")).toBeInTheDocument();
+    expect(within(stale).getByText("none in 30 days")).toBeInTheDocument();
+    expect(within(stale).getByText("–")).toBeInTheDocument();
+    expect(within(backup).queryByText("overdue")).not.toBeInTheDocument();
+    expect(within(backup).getByRole("link", { name: /20 hours ago/ }).querySelector(".dot")).toHaveClass("pass");
   });
 
   it("finds workflows by name or repository", async () => {

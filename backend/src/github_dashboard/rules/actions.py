@@ -1,5 +1,5 @@
-"""GitHub Actions: workflows switched off, schedules that stopped firing, CI getting slower, and
-CI that only passes on a second try."""
+"""GitHub Actions: workflows switched off, schedules that stopped firing or keep failing, CI
+getting slower, and CI that only passes on a second try."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from typing import Any
 
 from cronsim import CronSim, CronSimError
 
-from ..models import WorkflowRun
+from ..ci_state import FAILED_RUN
+from ..models import Workflow, WorkflowRun
 from . import Context, Finding
 
 #: A schedule whose expected runs reach further back than the runs kept on first sight is not
@@ -18,6 +19,11 @@ from . import Context, Finding
 JUDGED_WINDOW = timedelta(days=28)
 #: The least slowdown worth a finding, however large the percentage.
 MIN_SLOWDOWN = 60
+#: The runs that show whether a scheduled workflow works: its scheduled runs, and the runs
+#: started by hand, which is how a failed one is usually tried again.
+SCHEDULED_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+#: Conclusions that say nothing about whether a run works.
+NEUTRAL = frozenset({"cancelled", "skipped", "neutral", "stale"})
 
 
 def _watched(workflow: Any, params: dict[str, Any]) -> bool:
@@ -69,26 +75,72 @@ def _expected(crons: list[str], now: datetime, grace: timedelta) -> datetime | N
     return max(due) if due else None
 
 
+def next_due(crons: list[str], now: datetime) -> datetime | None:
+    """When any of the crons next fires after ``now``; None when none parses."""
+    due = []
+    for expression in crons:
+        try:
+            due.append(next(CronSim(expression, now)))
+        except CronSimError, StopIteration:
+            continue
+    return min(due) if due else None
+
+
+def is_overdue(workflow: Workflow, last: datetime | None, now: datetime, grace: timedelta) -> bool:
+    """Whether an active scheduled workflow has had no scheduled run (the latest at ``last``)
+    since it was last due more than ``grace`` ago. A schedule due before the window of runs kept
+    on first sight, or before the workflow existed, is not judged."""
+    if workflow.state != "active" or not workflow.crons:
+        return False
+    due = _expected(workflow.crons, now, grace)
+    if due is None or due < now - JUDGED_WINDOW or workflow.created_at > due:
+        return False
+    return last is None or last < due
+
+
+def last_scheduled(runs: list[WorkflowRun]) -> dict[int, datetime]:
+    """When each workflow's latest scheduled run was created, by the workflow's GitHub id."""
+    last: dict[int, datetime] = {}
+    for run in runs:
+        if run.event == "schedule":
+            seen = last.get(run.workflow_github_id)
+            if seen is None or run.created_at > seen:
+                last[run.workflow_github_id] = run.created_at
+    return last
+
+
+def failing_streak(runs: list[WorkflowRun]) -> list[WorkflowRun]:
+    """A scheduled workflow's runs that failed since its last success, the newest first: its
+    scheduled and hand-started runs that finished, cancelled and skipped ones left out."""
+    decided = sorted(
+        (
+            run
+            for run in runs
+            if run.event in SCHEDULED_EVENTS
+            and run.status == "completed"
+            and run.conclusion not in NEUTRAL
+        ),
+        key=lambda run: run.created_at,
+        reverse=True,
+    )
+    streak = []
+    for run in decided:
+        if run.conclusion not in FAILED_RUN:
+            break
+        streak.append(run)
+    return streak
+
+
 def overdue(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     """Urgent: an active scheduled workflow with no scheduled run since it was last due more than
     ``grace_hours`` ago. Forks only with ``forks``."""
     grace = timedelta(hours=params["grace_hours"])
-    last_scheduled: dict[int, datetime] = {}
-    for run in ctx.runs:
-        if run.event == "schedule":
-            seen = last_scheduled.get(run.workflow_github_id)
-            if seen is None or run.created_at > seen:
-                last_scheduled[run.workflow_github_id] = run.created_at
+    latest = last_scheduled(ctx.runs)
     found = []
     for workflow in ctx.workflows:
         repo = workflow.repo
-        if not _watched(workflow, params) or workflow.state != "active" or not workflow.crons:
-            continue
-        due = _expected(workflow.crons, ctx.now, grace)
-        if due is None or due < ctx.now - JUDGED_WINDOW or workflow.created_at > due:
-            continue
-        last = last_scheduled.get(workflow.github_id)
-        if last is not None and last >= due:
+        last = latest.get(workflow.github_id)
+        if not _watched(workflow, params) or not is_overdue(workflow, last, ctx.now, grace):
             continue
         found.append(
             Finding(
@@ -103,6 +155,40 @@ def overdue(ctx: Context, params: dict[str, Any]) -> list[Finding]:
                 ),
                 detail=f"It should run on {', '.join(workflow.crons)} (UTC).",
                 url=f"{repo.url}/actions/workflows/{workflow.path.rsplit('/', 1)[-1]}",
+            )
+        )
+    return found
+
+
+def schedule_failing(ctx: Context, params: dict[str, Any]) -> list[Finding]:
+    """A scheduled workflow whose latest run failed: a warning, urgent once ``urgent_runs`` have
+    failed in a row. A run started by hand counts, so a successful retry clears it. Forks only
+    with ``forks``."""
+    runs: dict[int, list[WorkflowRun]] = defaultdict(list)
+    for run in ctx.runs:
+        runs[run.workflow_github_id].append(run)
+    found = []
+    for workflow in ctx.workflows:
+        repo = workflow.repo
+        if not _watched(workflow, params) or not workflow.crons:
+            continue
+        streak = failing_streak(runs[workflow.github_id])
+        if not streak:
+            continue
+        count = len(streak)
+        found.append(
+            Finding(
+                key=f"schedule_failing:{repo.name}:{workflow.github_id}",
+                rule="rule.schedule_failing",
+                severity="urgent" if count >= params["urgent_runs"] else "warn",
+                repo=repo.name,
+                title=(
+                    f"{workflow.name} failed its last {count} runs"
+                    if count > 1
+                    else f"{workflow.name} failed its last run"
+                ),
+                detail=f"Failing since {streak[-1].created_at:%Y-%m-%d %H:%M} UTC.",
+                url=streak[0].url,
             )
         )
     return found

@@ -80,6 +80,13 @@ FEATURES: tuple[Feature, ...] = (
         category="ci",
     ),
     Feature(
+        "rule.schedule_failing",
+        "rule",
+        jobs=("repos", "workflows", "runs"),
+        params={"forks": False, "urgent_runs": 2},
+        category="ci",
+    ),
+    Feature(
         "rule.ci_slower",
         "rule",
         jobs=("repos", "runs"),

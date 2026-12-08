@@ -87,6 +87,7 @@ def all_rules() -> dict[str, Rule]:
         "rule.idle_repos": repos.idle,
         "rule.workflow_disabled": actions.disabled,
         "rule.schedule_overdue": actions.overdue,
+        "rule.schedule_failing": actions.schedule_failing,
         "rule.ci_slower": actions.slower,
         "rule.flaky": actions.flaky,
         "rule.actions_spend": spend.over,

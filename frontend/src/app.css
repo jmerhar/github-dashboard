@@ -366,6 +366,11 @@ details.findings > summary { cursor: pointer; color: var(--muted); margin: 0.5re
 .strip .run.fail { fill: var(--danger); opacity: 1; }
 .strip .run.running { fill: var(--warning); opacity: 1; }
 .strip a:hover .run { stroke: var(--text); stroke-width: 1; }
+/* A run's outcome as a dot beside its time, in the strip's colours. */
+.dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+.dot.pass { background: var(--positive); opacity: 1; }
+.dot.fail { background: var(--danger); opacity: 1; }
+.dot.running { background: var(--warning); opacity: 1; }
 
 .rate.pass { color: var(--positive); }
 .rate.running { color: var(--warning); }

@@ -289,6 +289,30 @@ class WorkflowStats(BaseModel):
     recent: list[RunPoint]
 
 
+class ScheduleOut(BaseModel):
+    """A workflow that runs on a schedule, on the CI page."""
+
+    repo: str
+    fork: bool
+    name: str
+    url: str
+    #: The workflow's state on GitHub: ``active``, or how it was disabled.
+    state: str
+    #: Its cron expressions, in UTC.
+    crons: list[str]
+    #: Its latest scheduled or hand-started run in the last 30 days; None without one.
+    last_at: datetime | None
+    last_status: str | None
+    last_conclusion: str | None
+    last_url: str | None
+    #: Runs that failed since its last success.
+    failing: int
+    #: Whether it has not run since it was last due, by the overdue rule's grace.
+    overdue: bool
+    #: When it is next due; None when no cron parses.
+    next_at: datetime | None
+
+
 class SlowJob(BaseModel):
     repo: str
     #: Whether its repository is private, so its minutes count against the plan's allowance.
@@ -360,6 +384,8 @@ class CiOut(BaseModel):
     #: None until the billing job has read the month.
     usage: UsageOut | None
     workflows: list[WorkflowStats]
+    #: Every scheduled workflow, the ones needing attention first.
+    schedules: list[ScheduleOut]
     slowest_jobs: list[SlowJob]
     runners: list[RunnerUse]
     per_day: list[DayCount]

@@ -388,6 +388,161 @@ class TestOverdue:
         assert rules.overdue(ctx(workflows=[daily], runs=ran), self.P) == []
 
 
+class TestScheduleFailing:
+    P = params("rule.schedule_failing")
+
+    def runs(self, *conclusions: str, event="schedule") -> list[WorkflowRun]:
+        """Runs a day apart, the newest first."""
+        made = []
+        for n, conclusion in enumerate(conclusions):
+            item = run(NOW - timedelta(days=n), event=event, conclusion=conclusion)
+            item.url = f"https://github.test/octo/app/actions/runs/{n}"
+            made.append(item)
+        return made
+
+    def test_one_failure_warns_and_two_in_a_row_are_urgent(self) -> None:
+        daily = flow(make_repo(), crons=["17 6 * * *"])
+        [once] = rules.schedule_failing(
+            ctx(workflows=[daily], runs=self.runs("failure", "success")), self.P
+        )
+        assert (once.key, once.severity, once.title) == (
+            "schedule_failing:app:1",
+            "warn",
+            "Nightly failed its last run",
+        )
+        assert once.url == "https://github.test/octo/app/actions/runs/0"
+        streak = self.runs("failure", "timed_out", "startup_failure", "success", "failure")
+        [three] = rules.schedule_failing(ctx(workflows=[daily], runs=streak), self.P)
+        assert (three.severity, three.title) == ("urgent", "Nightly failed its last 3 runs")
+        assert three.detail == f"Failing since {NOW - timedelta(days=2):%Y-%m-%d %H:%M} UTC."
+        [two] = rules.schedule_failing(
+            ctx(workflows=[daily], runs=self.runs("failure", "failure")), self.P
+        )
+        assert two.severity == "urgent"
+        relaxed = params("rule.schedule_failing", urgent_runs=4)
+        assert (
+            rules.schedule_failing(ctx(workflows=[daily], runs=streak), relaxed)[0].severity
+            == "warn"
+        )
+
+    def test_a_success_by_hand_clears_it_and_neutral_or_unfinished_runs_are_skipped(self) -> None:
+        daily = flow(make_repo(), crons=["17 6 * * *"])
+        retried = self.runs("failure") + self.runs("failure")
+        retried[0].event, retried[0].conclusion = "workflow_dispatch", "success"
+        retried[0].created_at = NOW + timedelta(hours=1)
+        assert rules.schedule_failing(ctx(workflows=[daily], runs=retried), self.P) == []
+        noise = self.runs("cancelled", "skipped", "failure")
+        noise.insert(0, run(NOW + timedelta(hours=1), event="schedule", conclusion=None))
+        noise[0].status = "in_progress"
+        assert rules.schedule_failing(ctx(workflows=[daily], runs=noise), self.P)[0].title == (
+            "Nightly failed its last run"
+        )
+
+    def test_pushes_unscheduled_workflows_forks_and_archived_repositories_are_left_alone(
+        self,
+    ) -> None:
+        failing = self.runs("failure", "failure")
+        pushes = self.runs("failure", event="push")
+        assert (
+            rules.schedule_failing(
+                ctx(workflows=[flow(make_repo(), crons=["0 6 * * *"])], runs=pushes), self.P
+            )
+            == []
+        )
+        items = [
+            flow(make_repo()),
+            flow(make_repo("fork", fork=True), crons=["0 6 * * *"]),
+            flow(make_repo("old", archived=True), crons=["0 6 * * *"]),
+        ]
+        assert rules.schedule_failing(ctx(workflows=items, runs=failing), self.P) == []
+        with_forks = params("rule.schedule_failing", forks=True)
+        assert len(rules.schedule_failing(ctx(workflows=items[1:2], runs=failing), with_forks)) == 1
+
+    def test_the_next_due_time_skips_crons_that_do_not_parse(self) -> None:
+        assert rules.next_due(["17 6 * * *", "nonsense"], NOW) == datetime(
+            2026, 12, 8, 6, 17, tzinfo=UTC
+        )
+        assert rules.next_due(["nonsense"], NOW) is None
+
+
+async def test_the_ci_page_lists_scheduled_workflows_needing_attention_first(
+    client, user, app, github
+) -> None:
+    from jigkit.db import session_scope
+
+    from github_dashboard.models import utcnow
+
+    github.queue_graphql(repos_page([repo_node("app"), repo_node("fork", isFork=True)]))
+    assert await app.state.services.collector.run("repos")
+    now = utcnow()
+    async with session_scope(app.state.services.sessionmaker) as db:
+        repos = {r.name: r for r in (await db.execute(select(Repo))).scalars()}
+        app_id, fork_id = repos["app"].id, repos["fork"].id
+        made = now - timedelta(days=60)
+
+        def add_flow(github_id, name, repo_id, crons, state="active"):
+            db.add(
+                Workflow(
+                    github_id=github_id,
+                    repo_id=repo_id,
+                    name=name,
+                    path=f".github/workflows/{name.lower()}.yml",
+                    state=state,
+                    crons=crons,
+                    created_at=made,
+                )
+            )
+
+        def add_run(github_id, workflow, repo_id, event, conclusion, hours_ago):
+            at = now - timedelta(hours=hours_ago)
+            db.add(
+                WorkflowRun(
+                    github_id=github_id,
+                    repo_id=repo_id,
+                    workflow_github_id=workflow,
+                    name="x",
+                    event=event,
+                    head_sha="c" * 40,
+                    status="completed",
+                    conclusion=conclusion,
+                    url=f"https://github.test/runs/{github_id}",
+                    created_at=at,
+                    updated_at=at,
+                )
+            )
+
+        add_flow(1, "Backup", app_id, ["*/30 * * * *"])
+        add_flow(2, "Merge", app_id, ["*/30 * * * *"])
+        add_flow(3, "Stale", app_id, ["0 6 * * *"], state="disabled_inactivity")
+        add_flow(4, "CI", app_id, [])
+        add_flow(5, "Sync", fork_id, ["*/30 * * * *"])
+        add_flow(6, "Lost", app_id, ["*/30 * * * *"])
+        add_run(10, 1, app_id, "schedule", "success", 0.2)
+        add_run(11, 2, app_id, "schedule", "failure", 0.2)
+        add_run(12, 2, app_id, "workflow_dispatch", "failure", 0.1)
+        add_run(13, 2, app_id, "push", "success", 0.05)
+        add_run(14, 5, fork_id, "schedule", "success", 0.2)
+
+    every = (await client.get("/api/ci")).json()["schedules"]
+    own = (await client.get("/api/ci", params={"include_forks": "false"})).json()["schedules"]
+
+    assert [s["name"] for s in every] == ["Lost", "Merge", "Stale", "Backup", "Sync"]
+    assert [s["name"] for s in own] == ["Lost", "Merge", "Stale", "Backup"]
+    lost, merge, stale, backup = own
+    assert (lost["overdue"], lost["failing"], lost["last_at"]) == (True, 0, None)
+    assert (merge["failing"], merge["overdue"], merge["last_conclusion"]) == (2, False, "failure")
+    assert merge["last_url"] == "https://github.test/runs/12"
+    assert merge["url"] == "https://github.test/octo/app/actions/workflows/merge.yml"
+    assert (stale["state"], stale["overdue"], stale["next_at"], stale["last_at"]) == (
+        "disabled_inactivity",
+        False,
+        None,
+        None,
+    )
+    assert (backup["failing"], backup["overdue"], backup["crons"]) == (0, False, ["*/30 * * * *"])
+    assert backup["next_at"] is not None
+
+
 class TestSlower:
     P = params("rule.ci_slower")
 
