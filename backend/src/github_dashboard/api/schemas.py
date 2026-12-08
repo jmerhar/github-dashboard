@@ -305,7 +305,7 @@ class ScheduleOut(BaseModel):
     last_status: str | None
     last_conclusion: str | None
     last_url: str | None
-    #: Runs that failed since its last success.
+    #: Its own runs that failed since its last success, as the workflow-failing rule counts them.
     failing: int
     #: Whether it has not run since it was last due, by the overdue rule's grace.
     overdue: bool

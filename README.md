@@ -58,7 +58,7 @@ while it is in view, and when it comes back into view.
 | Idle repositories | info | no push for a year |
 | Workflow disabled | urgent, or warning | GitHub disabled a workflow for inactivity (urgent), or someone disabled it |
 | Schedule overdue | urgent | a scheduled workflow has not run since its cron last fired more than 24 hours ago (GitHub starts scheduled runs hours late when busy) |
-| Scheduled run failing | warning, then urgent | a scheduled workflow's latest run failed (urgent from two in a row); a successful run started by hand clears it |
+| Workflow failing | warning, then urgent | a workflow's latest run of its own failed: a scheduled job, a release, or a push to a tag or a branch other than the default, such as a deploy branch (urgent from two in a row); a successful run started by hand clears it |
 | CI slower | warning | a workflow's median successful run of the last 7 days is 50% slower than the 30 days before, and a minute at least |
 | Flaky CI | warning | a workflow passed only on a re-run twice in 30 days |
 | Actions spend | urgent, or warning | GitHub charges for Actions this month (urgent); private repositories' minutes head past the 2,000 included, or storage passes the 500 MB included |

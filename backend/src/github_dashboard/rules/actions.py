@@ -1,5 +1,5 @@
-"""GitHub Actions: workflows switched off, schedules that stopped firing or keep failing, CI
-getting slower, and CI that only passes on a second try."""
+"""GitHub Actions: workflows switched off, schedules that stopped firing, workflows whose own runs
+keep failing, CI getting slower, and CI that only passes on a second try."""
 
 from __future__ import annotations
 
@@ -19,9 +19,12 @@ from . import Context, Finding
 JUDGED_WINDOW = timedelta(days=28)
 #: The least slowdown worth a finding, however large the percentage.
 MIN_SLOWDOWN = 60
-#: The runs that show whether a scheduled workflow works: its scheduled runs, and the runs
-#: started by hand, which is how a failed one is usually tried again.
+#: A scheduled workflow's own runs: its scheduled runs, and the runs started by hand, which is how
+#: a failed one is usually tried again.
 SCHEDULED_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+#: Events whose runs no other rule judges: schedules, hand-started runs and releases. Pushes count
+#: too, except to the default branch, whose checks the CI-failing rule judges.
+OWN_EVENTS = SCHEDULED_EVENTS | {"release"}
 #: Conclusions that say nothing about whether a run works.
 NEUTRAL = frozenset({"cancelled", "skipped", "neutral", "stale"})
 
@@ -109,14 +112,28 @@ def last_scheduled(runs: list[WorkflowRun]) -> dict[int, datetime]:
     return last
 
 
-def failing_streak(runs: list[WorkflowRun]) -> list[WorkflowRun]:
-    """A scheduled workflow's runs that failed since its last success, the newest first: its
-    scheduled and hand-started runs that finished, cancelled and skipped ones left out."""
+def is_own_run(run: WorkflowRun, default_branch: str | None) -> bool:
+    """Whether no other rule judges ``run``: a scheduled, hand-started or release run, or a push
+    to a tag or a branch other than the default, such as a deploy branch. Pull requests, pushes
+    to the default branch and Dependabot's branches are judged elsewhere."""
+    if run.event in OWN_EVENTS:
+        return True
+    branch = run.branch or ""
+    return (
+        run.event == "push"
+        and branch != (default_branch or "")
+        and not branch.startswith("dependabot/")
+    )
+
+
+def failing_streak(runs: list[WorkflowRun], default_branch: str | None) -> list[WorkflowRun]:
+    """A workflow's own runs that failed since its last success, the newest first: those
+    :func:`is_own_run` takes that finished, cancelled and skipped ones left out."""
     decided = sorted(
         (
             run
             for run in runs
-            if run.event in SCHEDULED_EVENTS
+            if is_own_run(run, default_branch)
             and run.status == "completed"
             and run.conclusion not in NEUTRAL
         ),
@@ -160,8 +177,9 @@ def overdue(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     return found
 
 
-def schedule_failing(ctx: Context, params: dict[str, Any]) -> list[Finding]:
-    """A scheduled workflow whose latest run failed: a warning, urgent once ``urgent_runs`` have
+def workflow_failing(ctx: Context, params: dict[str, Any]) -> list[Finding]:
+    """A workflow whose latest run of its own failed: a scheduled job, a release, a publish to a
+    deploy branch or a tag (see :func:`is_own_run`). A warning, urgent once ``urgent_runs`` have
     failed in a row. A run started by hand counts, so a successful retry clears it. Forks only
     with ``forks``."""
     runs: dict[int, list[WorkflowRun]] = defaultdict(list)
@@ -170,16 +188,18 @@ def schedule_failing(ctx: Context, params: dict[str, Any]) -> list[Finding]:
     found = []
     for workflow in ctx.workflows:
         repo = workflow.repo
-        if not _watched(workflow, params) or not workflow.crons:
+        if not _watched(workflow, params):
             continue
-        streak = failing_streak(runs[workflow.github_id])
+        streak = failing_streak(runs[workflow.github_id], repo.default_branch)
         if not streak:
             continue
         count = len(streak)
+        latest = streak[0]
+        where = latest.branch if latest.event == "push" else latest.event
         found.append(
             Finding(
-                key=f"schedule_failing:{repo.name}:{workflow.github_id}",
-                rule="rule.schedule_failing",
+                key=f"workflow_failing:{repo.name}:{workflow.github_id}",
+                rule="rule.workflow_failing",
                 severity="urgent" if count >= params["urgent_runs"] else "warn",
                 repo=repo.name,
                 title=(
@@ -187,8 +207,11 @@ def schedule_failing(ctx: Context, params: dict[str, Any]) -> list[Finding]:
                     if count > 1
                     else f"{workflow.name} failed its last run"
                 ),
-                detail=f"Failing since {streak[-1].created_at:%Y-%m-%d %H:%M} UTC.",
-                url=streak[0].url,
+                detail=(
+                    f"Failing since {streak[-1].created_at:%Y-%m-%d %H:%M} UTC; "
+                    f"the latest run on {where}."
+                ),
+                url=latest.url,
             )
         )
     return found

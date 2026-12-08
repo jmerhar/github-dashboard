@@ -17,8 +17,10 @@
   server-sent events.
 - Scheduled workflows on the CI page: each one's last run, failures in a row, whether it is
   overdue and when it is next due.
-- A rule for scheduled runs that fail: a warning on the first failure, urgent from two in a row,
-  cleared by a successful run, a hand-started one included.
+- A rule for workflows whose own runs fail, which no other rule judged: scheduled jobs, releases,
+  and pushes to a tag or a branch other than the default, such as a deploy branch. A warning on
+  the first failure, urgent from two in a row, cleared by a successful run, a hand-started one
+  included.
 - Issues and release deliveries refresh the repositories.
 
 ### Changed

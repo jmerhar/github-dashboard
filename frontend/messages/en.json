@@ -322,8 +322,8 @@
   "schedule_failing": "failed {count} in a row",
   "schedule_overdue": "overdue",
   "schedule_no_runs": "none in 30 days",
-  "feature_rule_schedule_failing": "Scheduled run failing",
-  "feature_rule_schedule_failing_help": "A scheduled workflow's latest run failed: a warning, urgent once several have failed in a row.",
   "param_urgent_runs": "Urgent after (failures in a row)",
-  "param_webhook_hours": "Webhook silent for (hours)"
+  "param_webhook_hours": "Webhook silent for (hours)",
+  "feature_rule_workflow_failing": "Workflow failing",
+  "feature_rule_workflow_failing_help": "A workflow's latest run of its own failed: a scheduled job, a release, or a push to a deploy branch or a tag. A warning, urgent once several have failed in a row."
 }

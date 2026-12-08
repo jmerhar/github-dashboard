@@ -235,7 +235,7 @@ def _schedules(
                 last_status=last.status if last else None,
                 last_conclusion=last.conclusion if last else None,
                 last_url=last.url if last else None,
-                failing=len(rules.failing_streak(own)),
+                failing=len(rules.failing_streak(own, repo.default_branch)),
                 overdue=rules.is_overdue(flow, latest_scheduled.get(flow.github_id), now, grace),
                 next_at=rules.next_due(flow.crons, now) if flow.state == "active" else None,
             )

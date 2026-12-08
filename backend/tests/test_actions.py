@@ -388,75 +388,99 @@ class TestOverdue:
         assert rules.overdue(ctx(workflows=[daily], runs=ran), self.P) == []
 
 
-class TestScheduleFailing:
-    P = params("rule.schedule_failing")
+class TestWorkflowFailing:
+    P = params("rule.workflow_failing")
 
-    def runs(self, *conclusions: str, event="schedule") -> list[WorkflowRun]:
+    def runs(self, *conclusions: str, event="schedule", branch=None) -> list[WorkflowRun]:
         """Runs a day apart, the newest first."""
         made = []
         for n, conclusion in enumerate(conclusions):
             item = run(NOW - timedelta(days=n), event=event, conclusion=conclusion)
             item.url = f"https://github.test/octo/app/actions/runs/{n}"
+            item.branch = branch
             made.append(item)
         return made
 
     def test_one_failure_warns_and_two_in_a_row_are_urgent(self) -> None:
         daily = flow(make_repo(), crons=["17 6 * * *"])
-        [once] = rules.schedule_failing(
+        found = rules.workflow_failing(
             ctx(workflows=[daily], runs=self.runs("failure", "success")), self.P
         )
-        assert (once.key, once.severity, once.title) == (
-            "schedule_failing:app:1",
+        [once] = found
+        assert (once.key, once.rule, once.severity, once.title) == (
+            "workflow_failing:app:1",
+            "rule.workflow_failing",
             "warn",
             "Nightly failed its last run",
         )
         assert once.url == "https://github.test/octo/app/actions/runs/0"
-        streak = self.runs("failure", "timed_out", "startup_failure", "success", "failure")
-        [three] = rules.schedule_failing(ctx(workflows=[daily], runs=streak), self.P)
-        assert (three.severity, three.title) == ("urgent", "Nightly failed its last 3 runs")
-        assert three.detail == f"Failing since {NOW - timedelta(days=2):%Y-%m-%d %H:%M} UTC."
-        [two] = rules.schedule_failing(
+        assert once.detail == (
+            f"Failing since {NOW:%Y-%m-%d %H:%M} UTC; the latest run on schedule."
+        )
+        two = rules.workflow_failing(
             ctx(workflows=[daily], runs=self.runs("failure", "failure")), self.P
         )
-        assert two.severity == "urgent"
-        relaxed = params("rule.schedule_failing", urgent_runs=4)
-        assert (
-            rules.schedule_failing(ctx(workflows=[daily], runs=streak), relaxed)[0].severity
-            == "warn"
-        )
+        assert two[0].severity == "urgent"
+        streak = self.runs("failure", "timed_out", "startup_failure", "success", "failure")
+        [three] = rules.workflow_failing(ctx(workflows=[daily], runs=streak), self.P)
+        assert (three.severity, three.title) == ("urgent", "Nightly failed its last 3 runs")
+        assert three.detail.startswith(f"Failing since {NOW - timedelta(days=2):%Y-%m-%d %H:%M}")
+        relaxed = params("rule.workflow_failing", urgent_runs=4)
+        found = rules.workflow_failing(ctx(workflows=[daily], runs=streak), relaxed)
+        assert found[0].severity == "warn"
 
     def test_a_success_by_hand_clears_it_and_neutral_or_unfinished_runs_are_skipped(self) -> None:
         daily = flow(make_repo(), crons=["17 6 * * *"])
         retried = self.runs("failure") + self.runs("failure")
         retried[0].event, retried[0].conclusion = "workflow_dispatch", "success"
         retried[0].created_at = NOW + timedelta(hours=1)
-        assert rules.schedule_failing(ctx(workflows=[daily], runs=retried), self.P) == []
+        assert rules.workflow_failing(ctx(workflows=[daily], runs=retried), self.P) == []
         noise = self.runs("cancelled", "skipped", "failure")
         noise.insert(0, run(NOW + timedelta(hours=1), event="schedule", conclusion=None))
         noise[0].status = "in_progress"
-        assert rules.schedule_failing(ctx(workflows=[daily], runs=noise), self.P)[0].title == (
-            "Nightly failed its last run"
-        )
+        found = rules.workflow_failing(ctx(workflows=[daily], runs=noise), self.P)
+        assert found[0].title == "Nightly failed its last run"
 
-    def test_pushes_unscheduled_workflows_forks_and_archived_repositories_are_left_alone(
-        self,
+    @pytest.mark.parametrize(
+        ("event", "branch", "where"),
+        [
+            ("push", "reports", "reports"),
+            ("push", "v1.2.0", "v1.2.0"),
+            ("release", "v1.2.0", "release"),
+        ],
+    )
+    def test_a_deploy_branch_a_tag_or_a_release_counts_whether_scheduled_or_not(
+        self, event, branch, where
     ) -> None:
+        publish = flow(make_repo(default_branch="main"))
+        failing = self.runs("failure", event=event, branch=branch)
+        [found] = rules.workflow_failing(ctx(workflows=[publish], runs=failing), self.P)
+        assert found.detail.endswith(f"the latest run on {where}.")
+
+    @pytest.mark.parametrize(
+        ("event", "branch"),
+        [
+            ("push", "main"),
+            ("push", "dependabot/pip/jigkit-0.22.0"),
+            ("pull_request", "topic"),
+            ("pull_request_target", "topic"),
+            ("dynamic", "main"),
+        ],
+    )
+    def test_runs_other_rules_judge_are_left_alone(self, event, branch) -> None:
+        workflow = flow(make_repo(default_branch="main"), crons=["0 6 * * *"])
+        failing = self.runs("failure", "failure", event=event, branch=branch)
+        assert rules.workflow_failing(ctx(workflows=[workflow], runs=failing), self.P) == []
+
+    def test_forks_and_archived_repositories_are_left_alone_unless_asked(self) -> None:
         failing = self.runs("failure", "failure")
-        pushes = self.runs("failure", event="push")
-        assert (
-            rules.schedule_failing(
-                ctx(workflows=[flow(make_repo(), crons=["0 6 * * *"])], runs=pushes), self.P
-            )
-            == []
-        )
         items = [
-            flow(make_repo()),
             flow(make_repo("fork", fork=True), crons=["0 6 * * *"]),
             flow(make_repo("old", archived=True), crons=["0 6 * * *"]),
         ]
-        assert rules.schedule_failing(ctx(workflows=items, runs=failing), self.P) == []
-        with_forks = params("rule.schedule_failing", forks=True)
-        assert len(rules.schedule_failing(ctx(workflows=items[1:2], runs=failing), with_forks)) == 1
+        assert rules.workflow_failing(ctx(workflows=items, runs=failing), self.P) == []
+        with_forks = params("rule.workflow_failing", forks=True)
+        assert len(rules.workflow_failing(ctx(workflows=items[:1], runs=failing), with_forks)) == 1
 
     def test_the_next_due_time_skips_crons_that_do_not_parse(self) -> None:
         assert rules.next_due(["17 6 * * *", "nonsense"], NOW) == datetime(
@@ -503,6 +527,7 @@ async def test_the_ci_page_lists_scheduled_workflows_needing_attention_first(
                     name="x",
                     event=event,
                     head_sha="c" * 40,
+                    branch="main",
                     status="completed",
                     conclusion=conclusion,
                     url=f"https://github.test/runs/{github_id}",
