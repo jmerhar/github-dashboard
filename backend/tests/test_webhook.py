@@ -86,7 +86,9 @@ def test_only_the_body_s_hmac_under_the_secret_verifies() -> None:
     assert not verify(SECRET, body, "")
 
 
-@pytest.mark.parametrize("event", ["pull_request", "pull_request_review", "status", "check_suite"])
+@pytest.mark.parametrize(
+    "event", ["pull_request", "pull_request_review", "status", "check_suite", "issues", "release"]
+)
 def test_pull_request_and_check_events_read_the_repositories(event: str) -> None:
     assert plan(event, json.loads(payload()), "octo") == (Refresh(repos=True), "a")
 

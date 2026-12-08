@@ -105,9 +105,9 @@ with the port set and no secret.
 3. Create a GitHub App at <https://github.com/settings/apps/new> (or the organisation's settings):
    - **Webhook:** active, with the URL `https://hooks.example.com/hooks/github` and the secret.
    - **Repository permissions,** all read-only: Actions, Checks, Commit statuses, Contents,
-     Dependabot alerts, Metadata and Pull requests.
-   - **Events:** Check suite, Dependabot alert, Pull request, Pull request review, Push,
-     Repository, Status and Workflow run.
+     Dependabot alerts, Issues, Metadata and Pull requests.
+   - **Events:** Check suite, Dependabot alert, Issues, Pull request, Pull request review, Push,
+     Release, Repository, Status and Workflow run.
    - **Where it can be installed:** only on this account.
 
    It needs no private key: the dashboard never calls GitHub as the app, and the token keeps

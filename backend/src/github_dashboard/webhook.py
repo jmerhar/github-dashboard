@@ -46,8 +46,11 @@ KEPT = 500
 
 ACCEPTED, IGNORED, BAD_SIGNATURE = "accepted", "ignored", "bad_signature"
 
-#: Events that change what the repositories job reads: pull requests, reviews, check state.
-REPOS_EVENTS = frozenset({"push", "pull_request", "pull_request_review", "status", "check_suite"})
+#: Events that change what the repositories job reads: pull requests, reviews, check state, open
+#: issues and the latest release.
+REPOS_EVENTS = frozenset(
+    {"push", "pull_request", "pull_request_review", "status", "check_suite", "issues", "release"}
+)
 WORKFLOW_DIR = ".github/workflows/"
 
 
