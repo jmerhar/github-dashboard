@@ -31,7 +31,7 @@
   that runs rarely still shows.
 - On the Attention page, each finding's severity and category share its first column, the
   category as a quiet label, so the titles line up.
-- jigkit 0.25.0 (Python); the npm package stays at 0.22.0 until the registry offers a newer one.
+- jigkit 0.25.1 (Python); the npm package stays at 0.22.0 until the registry offers a newer one.
 
 ## 0.4.0 — 2026-12-07
 
