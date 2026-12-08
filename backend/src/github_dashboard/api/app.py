@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 import httpx2
 from fastapi import FastAPI, Request
+from jigkit.logging import configure_logging
 from jigkit.notify import Sender
 from jigkit.web import (
     SideServer,
@@ -62,6 +63,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Again here, since a reloading development server runs the application in a process of
+        # its own that never runs __main__.
+        configure_logging(settings)
         services = build_services(settings, sender, transport)
         app.state.services = services
         heartbeat = services.collector.heartbeat

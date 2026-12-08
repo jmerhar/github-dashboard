@@ -18,6 +18,7 @@ class Settings(AppSettings):
     """Everything the application reads from its environment."""
 
     database_filename = "github-dashboard.db"
+    log_filename = "github-dashboard.log"
 
     login_attempts_per_minute: int = 10
 

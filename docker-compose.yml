@@ -4,7 +4,9 @@
 # image rather than naming a build context. Building from source is docker-compose.build.yml,
 # which `make up` adds.
 #
-# Everything mutable lives in ./data: the database and its nightly copies in ./data/backups. Back
+# Everything mutable lives in ./data: the database, its nightly copies in ./data/backups, and the
+# log in ./data/logs, a file a day kept for a year within 100 MB (LOG_RETENTION_DAYS and
+# LOG_BUDGET_MB change that; LOG_TO_FILE=false keeps the log to `docker compose logs` alone). Back
 # that directory up and there is nothing else to keep.
 services:
   github-dashboard:

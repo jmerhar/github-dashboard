@@ -22,6 +22,8 @@
   the first failure, urgent from two in a row, cleared by a successful run, a hand-started one
   included.
 - Issues and release deliveries refresh the repositories.
+- The log is also written to `./data/logs/github-dashboard.log`, so it survives the container
+  being recreated: a new file each day or at 10 MB, compressed, kept a year within 100 MB.
 
 ### Changed
 
@@ -29,7 +31,7 @@
   that runs rarely still shows.
 - On the Attention page, each finding's severity and category share its first column, the
   category as a quiet label, so the titles line up.
-- jigkit 0.23.1.
+- jigkit 0.25.0 (Python); the npm package stays at 0.22.0 until the registry offers a newer one.
 
 ## 0.4.0 — 2026-12-07
 

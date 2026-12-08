@@ -64,3 +64,20 @@ def test_serving_bounds_the_shutdown_an_open_event_stream_would_hold(monkeypatch
     entry.main(["--reload"])
 
     assert served == {"reload": True, "timeout_graceful_shutdown": entry.SHUTDOWN_GRACE}
+
+
+async def test_the_log_goes_to_a_file_in_the_data_directory(settings, sender, data_dir) -> None:
+    import logging
+
+    application = create_app(settings, sender)
+    async with application.router.lifespan_context(application):
+        logging.getLogger("github_dashboard.test").warning("written to the file")
+    log = data_dir / "logs" / "github-dashboard.log"
+    assert "written to the file" in log.read_text()
+
+    settings.log_to_file = False
+    quiet = create_app(settings, sender)
+    log.unlink()
+    async with quiet.router.lifespan_context(quiet):
+        logging.getLogger("github_dashboard.test").warning("stream only")
+    assert not log.exists()

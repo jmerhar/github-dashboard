@@ -3,7 +3,8 @@
     python -m github_dashboard [--reload]
     python -m github_dashboard probe [REPO]
 
-jigkit's ``serve`` keeps the logging configured here instead of uvicorn's own handlers, and
+jigkit's ``serve`` keeps the logging configured here (the stream, and a rotating file in the data
+directory) instead of uvicorn's own handlers, and
 believes X-Forwarded-For and X-Forwarded-Proto only from ``FORWARDED_ALLOW_IPS``: they decide
 the client address the login throttle counts and the session cookie's Secure flag.
 """
@@ -26,7 +27,7 @@ def main(argv: list[str] | None = None) -> None:
     """Serve the application, reloading on source changes when asked to, or run ``probe``."""
     args = argv if argv is not None else sys.argv[1:]
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings)
     if args[:1] == ["probe"]:
         sys.exit(asyncio.run(run_probe(settings, args[1] if len(args) > 1 else None)))
     serve(
